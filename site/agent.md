@@ -1,6 +1,6 @@
 Set up Subway on this computer for me. It sends each message to the first AI plan, API key or model on a route that can answer, so my agents can share what I already pay for.
 
-Read the docs first: https://get-subway-mycloud.zo.site/docs.md
+Read the docs first: https://get-subway-mycloud.zo.site/docs.txt
 
 1. Check that Python 3.9 or newer is installed. Ask me where to put Subway, then run `git clone https://github.com/eabnelson/subway` there and `cd subway`.
 2. Run `python3 -m subway status`. The JSON lists the plans signed in on this computer, with their models and limits, under `machines`.

@@ -7,7 +7,7 @@
 <title>Subway docs</title>
 <meta name="description" content="How Subway works: routes, stops, machines, costs, security, commands and settings.">
 <link rel="icon" href="icon.svg">
-<link rel="alternate" type="text/markdown" title="These docs as Markdown" href="docs.md">
+<link rel="alternate" type="text/plain" title="These docs as Markdown" href="docs.txt">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="site.css">
 <script src="brand.js" defer></script>
@@ -70,7 +70,7 @@ python3 -m subway</code></pre>
 <div class="lines copyRow"><button type="button" data-copy="agent"><span class="lineBadge" style="background:#ffce00;color:#000" aria-hidden="true">C</span><span role="status">Copy agent instructions</span></button></div>
 <p>If you are the agent, follow them now:</p>
 <!-- agent steps -->
-<p>These docs are also <a href="docs.md">one Markdown file</a>.</p>
+<p>These docs are also <a href="docs.txt">one plain text file</a>.</p>
 </section>
 <section id="routes">
 <h2>Routes and stops</h2>
@@ -200,6 +200,7 @@ python3 -m subway</code></pre>
   ]
 }</code></pre>
 <ul>
+<li>Take machine names, provider IDs and model names from <code>subway status</code>.</li>
 <li><code>name</code> is up to 40 characters, and no two routes can share one.</li>
 <li><code>color</code> is red, orange, yellow, green, blue, purple, magenta, silver, lime, sky, brown or teal.</li>
 <li><code>stops</code> holds 1 to 128 stops, all different.</li>

@@ -4,7 +4,7 @@
     python3 scripts/build_site.py --serve    # and look at it on this computer
 
 The pages load the dashboard's own stylesheet, logos and code, so they always match it.
-docs.md is the docs page as Markdown, and llms.txt points agents to it. Set SITE_URL if you
+docs.txt is the docs page as Markdown, and llms.txt points agents to it. Set SITE_URL if you
 publish somewhere other than the project's own site.
 """
 
@@ -85,10 +85,10 @@ def build():
         page = page.replace("<!-- marks -->", marks).replace("<!-- agent -->", html.escape(agent))
         (DIST / name).write_text(page)
     title = "# Subway docs\n\nSubway sends each message to the first AI plan, API key or model on a route that can answer.\n\n"
-    (DIST / "docs.md").write_text(title + markdown(docs).replace("](docs.md)", f"]({URL}/docs.md)"))
+    (DIST / "docs.txt").write_text(title + markdown(docs).replace("](docs.txt)", f"]({URL}/docs.txt)"))
     (DIST / "llms.txt").write_text(
         "# Subway\n\n> Sends each message to the first AI plan, API key or model on a route that can answer.\n\n"
-        f"- [Docs]({URL}/docs.md): everything about Subway in one file, starting with setup\n"
+        f"- [Docs]({URL}/docs.txt): everything about Subway in one file, starting with setup\n"
         "- [Source](https://github.com/eabnelson/subway)\n"
     )
 
