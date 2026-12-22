@@ -17,38 +17,45 @@ header h1 a{text-decoration:none}
 .map svg{display:block;width:100%;height:100%}
 .map path{fill:none;stroke-dasharray:100 202}
 @media(prefers-reduced-motion:no-preference){.map path{animation:ride var(--time) cubic-bezier(.3,.45,.45,1) var(--wait) both}}
-main{max-width:972px;margin:32px auto;padding:42px 56px 14px;border-radius:30px;
+main{isolation:isolate;max-width:972px;margin:32px auto;padding:42px 56px 14px;border-radius:30px;
  background:linear-gradient(165deg,#3a3c448c,#17181b9e 38%,#101113ad);
  -webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);
  box-shadow:inset 0 1.5px 1px #ffffff5c,inset 1.5px 0 1px #ffffff1f,inset -1.5px 0 1px #ffffff1f,inset 0 -1.5px 1px #ffffff14,inset 0 0 44px #ffffff12,0 28px 80px #000000b3}
+/* Grain, bubbles and ripples in the resin */
+main:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:url(grain.svg),url(resin.webp);pointer-events:none}
 @media(prefers-reduced-transparency:reduce){main{background:var(--background);-webkit-backdrop-filter:none;backdrop-filter:none}}
 
 .hero{padding:44px 0 36px;border-bottom:var(--rule) solid #ffffff54}
 .hero h2{font-size:clamp(38px,7.4vw,64px);letter-spacing:-.05em;line-height:1;text-wrap:balance}
 
 /* The looping example */
-.example{margin-top:38px;transition:opacity .24s}
+.example{display:grid;gap:40px 52px;margin-top:38px;transition:opacity .24s}
+.example>*{min-width:0}
+@media(min-width:800px){.example{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .example.changing{opacity:0}
 .routeName{display:flex;align-items:center;gap:12px;margin-bottom:8px}
 .routeName strong{font-size:32px;font-weight:700;letter-spacing:-1.4px;line-height:1.07}
 .track{position:relative;isolation:isolate}
 .track .flow>.roundel{z-index:2}
-.track .flow{min-height:62px}
+.track .flow{display:flex;align-items:center;min-height:60px;padding:8px 0}
+.about{flex:1;min-width:0}
+.named{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .track .flow:before{opacity:.38}
 .track .flow strong{font-size:17px;letter-spacing:-.4px}
-.track .txt,.track .flow>.roundel{transition:opacity .3s,filter .3s,box-shadow .3s}
-.track .out .txt{opacity:.5}
+.about strong,.about .stopMeta,.track .flow>.roundel{transition:opacity .3s,filter .3s,box-shadow .3s}
+.track .out strong,.track .out .stopMeta{opacity:.6}
 .track .out>.roundel{filter:grayscale(1) brightness(.6)}
 .track .chosen>.roundel{box-shadow:0 0 0 3px #17181b,0 0 0 6px var(--ink)}
 .trip{position:absolute;z-index:1;left:19px;width:6px;height:0;background:var(--line);transition:height linear}
 .trip:after{content:"";position:absolute;left:50%;bottom:-8px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#f5f5f5;box-shadow:0 0 14px #ffffff80}
 .roundel.sent{background:var(--line)}
-.roundel.sent svg{width:58%;height:58%;fill:#fff}
+.roundel.sent svg{width:58%;height:58%;fill:var(--on-line)}
 
 #demo{display:block;width:100%;height:900px;margin-top:22px;border:0;color-scheme:dark}
 
 /* Docs: a little more solid, for reading */
 main:has(.docs){background:linear-gradient(165deg,#2c2e34c7,#16171ad1 38%,#101113d9)}
+main:has(.docs):before{opacity:.5}
 .docs{display:grid;grid-template-columns:200px minmax(0,1fr);gap:44px;padding-top:26px}
 .contents{position:sticky;top:26px;align-self:start;max-height:calc(100vh - 40px);overflow-y:auto}
 .contents ol{list-style:none;margin:0;padding:0}
@@ -103,4 +110,4 @@ main:has(.docs){background:linear-gradient(165deg,#2c2e34c7,#16171ad1 38%,#10111
  .track .flow strong{font-size:16px}
  .article h2{font-size:27px}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.example,.trip,.track .txt,.track .flow>.roundel{transition:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.example,.trip,.about strong,.about .stopMeta,.track .flow>.roundel{transition:none}}

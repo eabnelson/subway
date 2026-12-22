@@ -22,7 +22,7 @@ files = sp.run(
 found = 0
 for name in files:
     path = ROOT / name
-    if path.suffix in {".png", ".lock"} or not path.is_file():
+    if path.suffix in {".png", ".webp", ".lock"} or not path.is_file():
         continue
     for number, line in enumerate(path.read_text().splitlines(), 1):
         for what, pattern in RULES.items():
