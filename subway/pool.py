@@ -285,6 +285,20 @@ def claude_limits(report):
     return rows
 
 
+def claude_version(cwd, flags, alias):
+    """Which model a name like opus means in this app today. Asking runs no model."""
+    try:
+        args = [*flags, "--model", alias, "--output-format", "stream-json", "--verbose"]
+        for line in run("claude", [*args, "-p", "/model"], cwd).stdout.splitlines():
+            event = json.loads(line)
+            if event.get("subtype") == "init":
+                model = event["model"].split("[")[0]
+                return model if MODEL_ID.fullmatch(model) else None
+    except (CheckError, ValueError, LookupError, AttributeError, sp.TimeoutExpired):
+        pass
+    return None
+
+
 def claude(cwd):
     auth = json.loads(
         run("claude", ["auth", "status", "--json"], cwd, True).stdout or "{}"
@@ -300,8 +314,6 @@ def claude(cwd):
         "--no-session-persistence",
         "--max-turns",
         "0",
-        "--output-format",
-        "json",
         "--restricted",
         "--safe-mode",
         "--setting-sources",
@@ -317,18 +329,21 @@ def claude(cwd):
         "mcp__*",
         "--prompt-suggestions",
         "false",
-        "-p",
-        "/usage",
     ]
+    usage = [*flags, "--output-format", "json", "-p", "/usage"]
     try:
-        rows = claude_limits(json.loads(run("claude", flags, cwd).stdout))
+        rows = claude_limits(json.loads(run("claude", usage, cwd).stdout))
     except (CheckError, ValueError, sp.TimeoutExpired):
         rows = []
+    models = ["opus", "sonnet", "fable"]
+    with concurrent.futures.ThreadPoolExecutor() as workers:
+        found = workers.map(lambda name: claude_version(cwd, flags, name), models)
+        versions = {name: model for name, model in zip(models, found) if model}
     return record(
         "Claude " + str(auth.get("subscriptionType") or "account").title(),
-        ["opus", "sonnet", "fable"],
+        models,
         rows,
-        aliases=True,
+        versions=versions,
         account=account_id("claude", auth.get("email"), auth.get("orgId")),
     )
 

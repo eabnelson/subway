@@ -1,6 +1,7 @@
+import json
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from subway import pool
 
@@ -178,6 +179,26 @@ class TestSubscriptions(unittest.TestCase):
         ):
             with self.assertRaises(pool.CheckError):
                 pool.claude_limits(dict(response, **change))
+
+    def test_claude_versions(self):
+        def run(key, args, cwd, optional=False):
+            if args[0] == "auth":
+                return Mock(stdout='{"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "max"}')
+            if args[-1] == "/usage":
+                return Mock(stdout="{}")
+            self.assertEqual(args[-2:], ["-p", "/model"])
+            name = args[args.index("--model") + 1]
+            if name == "sonnet":
+                raise pool.CheckError("Check failed")
+            events = [{"type": "other"}, {"subtype": "init", "model": f"claude-{name}-9-1[1m]"}]
+            return Mock(stdout="\n".join(map(json.dumps, events)))
+
+        with patch.object(pool, "run", side_effect=run):
+            found = pool.claude("/tmp")
+        self.assertEqual(found["models"], ["opus", "sonnet", "fable"])
+        self.assertEqual(
+            found["versions"], {"opus": "claude-opus-9-1", "fable": "claude-fable-9-1"}
+        )
 
     def test_missing_or_stale(self):
         r = pool.record(

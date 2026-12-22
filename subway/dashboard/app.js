@@ -141,7 +141,7 @@ function profileRow(p,i){
 function machineRow(m,i){
  const type=m.kind==='Managed'?'Zo Cloud':m.type;
  const icons=m.clients.map(id=>{
-  const models=m.providers[keys[id]].models.map(modelName);
+  const models=m.providers[keys[id]].models.map(model=>modelTitle({id,host:i,model}));
   const label=esc([spec[id].name,...models].join(' · '));
   return '<span class="stop" role="img" aria-label="'+label+'" title="'+label+'">'+logo(id)+'</span>'
  }).join('');
@@ -171,9 +171,11 @@ function modelLogo(r){
  const m=r.model||'';
  return logo(/gpt|openai/i.test(m)?0:/claude|opus|sonnet|haiku|fable/i.test(m)?1:/gemini/i.test(m)?2:r.id)
 }
+// Claude's app takes a name like opus and picks the version itself.
 function modelTitle(r){
  if(!r.model)return spec[r.id].name+' default';
- const name=modelName(r.model);
+ const versions=r.id<3?machines[r.host]?.providers[keys[r.id]]?.versions:null;
+ const name=modelName(versions?.[r.model]||r.model);
  return r.id===1&&!/^claude/i.test(name)?'Claude '+name:name
 }
 function providerName(r){
@@ -201,7 +203,7 @@ function catalog(){
   const detail=[...accounts.values()].map(shared=>{
    const m=shared.find(m=>m.on)||shared[0],sub=m.providers[k];
    return {name:shared.map(m=>m.name).join(' + '),device:m.device,plan:sub.plan+(m.on?'':m.paused?' · Paused':' · Last report'),
-    models:sub.models.map(id=>({id,name:modelName(id)})),
+    models:sub.models.map(id=>({id,name:modelTitle({id:i,host:machines.indexOf(m),model:id})})),
     windows:sub.windows.map(x=>({label:x.label+' · '+pct(x)+' left',left:x.left,reset:x.reset?'Resets '+stamp(x.reset):''}))}
   });
   return {name:spec[i].name,open:subscription===i,left:w?.left||0,reading:pct(w),label:w?(m.fresh?'left this week':'at last report'):r?.signed?'Limit unknown':'Not connected',
@@ -263,7 +265,7 @@ function machineDetails(m,i){
   const detail=[sub.plan,sub.models.length+' '+(sub.models.length===1?'model':'models')].filter(Boolean).join(' · ');
   const row=logo(id)+'<span class="grow"><strong>'+spec[id].name+'</strong><small>'+esc(detail)+'</small></span><span>'+(quota?pct(quota)+' left this week':'Limit unknown')+'</span>';
   if(!sub.models.length)return '<div class="accountSummary">'+row+'</div>';
-  return '<details><summary class="accountSummary">'+row+'</summary>'+modelGrid(sub.models.map(id=>({id,name:modelName(id)})))+'</details>'
+  return '<details><summary class="accountSummary">'+row+'</summary>'+modelGrid(sub.models.map(model=>({id:model,name:modelTitle({id,host:i,model})})))+'</details>'
  });
  return '<div class="detail machineInfo"><div class="banner"><span class="grow">'+(m.checked?'Checked '+stamp(m.checked):'Offline')+'</span>'+button('toggle',m.paused?'Resume':'Pause','btn')+'</div><div class="accountRow">'+(accounts.join('')||'No subscriptions connected')+'</div>'+(m.clients.length<3?'<div class="sub">To sign in to another plan, open a terminal '+(m.kind==='Managed'?'on this machine and run <code>subway-login</code>':'on '+esc(m.name)+' and run <code>subway connect</code>')+'.</div>':'')+'<div class="sub">'+(used.length?'Used by '+used.join(', '):'No routes using this machine')+'</div></div>'
 }
@@ -455,7 +457,7 @@ function routeList(p){
  const chosen=p.order.findIndex((r,i)=>!reason(r,i)),r=p.order[chosen];
  return '<div class="route" style="--line:'+lineColors[p.color]+'">'+p.order.map((item,i)=>{
  const why=reason(item,i),place=stopPlace(item);
- return button('edit',modelLogo(item)+'<span class="grow txt"><strong title="'+esc(item.model)+'">'+esc(modelTitle(item))+'</strong><span class="stopMeta"><span><span class="flex" aria-hidden="true">'+logo(item.id)+'</span>'+esc(providerName(item))+'</span><span>'+place.icon+esc(place.name)+'</span></span></span>'+stopStatus(why,chosen===i),'flow')}).join('')+'</div><div class="testbox"><div class="between"><strong>Preview routing</strong>'+picker('scenario','Test routing',scenarioItems.find(x=>x.value===scenario))+'</div><p>'+(r?'<b>'+esc(modelName(r.model))+'</b> via '+esc(via(r)):'No source available. Add a backup to continue.')+'</p></div>'
+ return button('edit',modelLogo(item)+'<span class="grow txt"><strong title="'+esc(item.model)+'">'+esc(modelTitle(item))+'</strong><span class="stopMeta"><span><span class="flex" aria-hidden="true">'+logo(item.id)+'</span>'+esc(providerName(item))+'</span><span>'+place.icon+esc(place.name)+'</span></span></span>'+stopStatus(why,chosen===i),'flow')}).join('')+'</div><div class="testbox"><div class="between"><strong>Preview routing</strong>'+picker('scenario','Test routing',scenarioItems.find(x=>x.value===scenario))+'</div><p>'+(r?'<b>'+esc(modelTitle(r))+'</b> via '+esc(via(r)):'No source available. Add a backup to continue.')+'</p></div>'
 }
 function foot(...b){return '<div class="foot">'+b.join("")+'</div>'}
 const sources=[
@@ -474,7 +476,7 @@ function optionsFor(d,field){
  if(field==='source')return sources.filter(s=>providersFor(s.value).length);
  if(field==='provider')return providersFor(d.source);
  const p=providerFor(d);
- return (p?.models||[]).map(model=>({value:model,name:modelTitle({id:p.id,model})}))
+ return (p?.models||[]).map(model=>({value:model,name:modelTitle({id:p.id,host:p.host,model})}))
 }
 const blankRoute=()=>({source:null,provider:null,model:null});
 function splitRoute(r){
