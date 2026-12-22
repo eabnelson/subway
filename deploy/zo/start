@@ -1,0 +1,15 @@
+#!/bin/bash
+# Runs both services and exits when either stops, so the machine's command restarts them.
+set -eu
+umask 077
+cd /opt/subway
+# shellcheck disable=SC2016  # The inner shell expands these.
+exec runuser -u conductor -- env -i HOME=/home/conductor USER=conductor LANG=C.UTF-8 PATH=/usr/bin:/bin \
+  SUBWAY_HOSTED=1 SUBWAY_DATA=/var/lib/subway /bin/bash -c '
+# One worker each: open chats live in memory.
+/usr/bin/gunicorn --workers 1 --threads 36 --bind 0.0.0.0:8072 --timeout 240 --error-logfile /var/lib/subway/agents.log subway.acp:manager &
+/usr/bin/gunicorn --workers 1 --threads 6 --bind 0.0.0.0:8070 --timeout 240 --error-logfile /var/lib/subway/dashboard.log subway.web:dashboard &
+wait -n || true
+kill $(jobs -p) 2>/dev/null || true
+wait || true
+'

@@ -1,0 +1,8 @@
+#!/bin/bash
+# The subway command on a managed machine, run as the service.
+set -eu
+if [[ $EUID != 0 ]]; then exec sudo /usr/local/bin/subwayctl "$@"; fi
+umask 077
+cd /opt/subway
+exec runuser -u conductor -- env -i HOME=/home/conductor USER=conductor LANG=C.UTF-8 PATH=/usr/bin:/bin \
+  SUBWAY_HOSTED=1 SUBWAY_DATA=/var/lib/subway /opt/subway/bin/subway "${@:-status}"

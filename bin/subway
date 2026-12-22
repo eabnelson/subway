@@ -1,0 +1,9 @@
+#!/usr/bin/env -S python3 -I
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from subway.__main__ import main  # noqa: E402
+
+main()

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Subway</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="app.css">
+<script src="brand.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<!-- marks -->
+<main><header>
+<h1>Subway</h1>
+<div class="account"><strong>Your Cloud</strong>
+<div class="actions">
+<button type="button" data-do="new" id="addRoute" aria-controls="profileSlot" aria-label="Add route" title="Add route" disabled></button>
+<button type="button" data-do="copy:system" id="editSystem" aria-label="Edit system" title="Edit system: copies a prompt for your agent"></button>
+</div></div>
+</header>
+<div id="profileSlot"></div>
+<div class="loading" id="loading" role="status" aria-label="Loading Subway">
+ <svg preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+</div>
+<h2 class="groupTitle" id="title-subscriptions" hidden>Subscriptions</h2><div id="runeHost"><canvas id="board"></canvas></div><section id="stage"></section><p id="warning" role="status" class="warn"></p>
+<div id="notice" role="status"></div>
+<div id="copyFallback" hidden><div class="between"><strong>Copy the selected prompt</strong><button class="btn" data-do="dismiss">Done</button></div><textarea readonly id="copyText" aria-label="Agent prompt" rows="6"></textarea></div>
+<div id="parking"><section id="panel" class="form" hidden><div class="title"><h3 id="heading"></h3><button class="icon" aria-label="Close" data-do="close"></button></div><div id="body"></div></section></div></main>
+</body>
+</html>

@@ -1,0 +1,35 @@
+[package]
+name = "subway"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde_json = "1"
+# The Gemini vector clips a JPEG gradient to the original star outline.
+resvg = { version = "0.45", default-features = false, features = ["raster-images"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "e53cd8fbbfdae5f488d778a427b07a4cdc29a8bc", default-features = false, features = ["embedded-fonts","svg"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.129"
+web-sys = {version="0.3",features=["Window","Location","History","UrlSearchParams","Document","Element","KeyboardEvent","EventTarget","HtmlElement"]}
+
+[patch.crates-io]
+winit = { git = "https://github.com/anomalyco/rune", rev = "e53cd8fbbfdae5f488d778a427b07a4cdc29a8bc" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "e53cd8fbbfdae5f488d778a427b07a4cdc29a8bc" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "e53cd8fbbfdae5f488d778a427b07a4cdc29a8bc" }
+
+[profile.dev]
+debug = 0
+
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.release]
+opt-level = "s"
+lto = false
+codegen-units = 1
+strip = "debuginfo"

@@ -1,0 +1,11 @@
+__pycache__/
+*.egg-info/
+/build/
+/dist/
+/rune/target/
+/subway/dashboard/rune/
+.DS_Store
+.venv/
+# Settings and credentials belong outside the repository.
+config.json
+client.json

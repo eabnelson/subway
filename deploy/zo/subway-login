@@ -1,0 +1,9 @@
+#!/bin/bash
+# Sign in to plans on a managed machine. Name one or more of codex, claude and gemini.
+set -eu
+if [[ ! -t 0 || ! -t 1 ]]; then echo 'Open a private terminal on this machine first.' >&2; exit 1; fi
+if [[ $EUID != 0 ]]; then exec sudo /usr/local/bin/subway-login "$@"; fi
+cd /home/subway
+exec runuser -u subway -- env -i HOME=/home/subway USER=subway LANG=C.UTF-8 TERM="${TERM:-xterm}" \
+  PATH=/home/subway/.local/bin:/usr/local/bin:/usr/bin:/bin \
+  /opt/subway/bin/subway connect --headless --install "$@"

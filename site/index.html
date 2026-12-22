@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Subway: every AI plan you pay for, on one line</title>
+<meta name="description" content="Subway sends each message to the first AI plan, key or model that can answer, and carries the chat on when one runs out.">
+<meta property="og:title" content="Subway">
+<meta property="og:description" content="Every AI plan you pay for, on one line.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="site.css">
+<script src="brand.js" defer></script>
+<script src="site.js" defer></script>
+<script src="ride.js" defer></script>
+</head>
+<body>
+<!-- marks -->
+<main><header>
+<h1>Subway</h1>
+<nav class="lines" aria-label="Site">
+<a href="docs.html"><span class="lineBadge" style="background:#0755b8" aria-hidden="true">D</span>Docs</a>
+<a href="https://github.com/eabnelson/subway"><span class="lineBadge" style="background:#d72728" aria-hidden="true">G</span>GitHub</a>
+</nav>
+</header>
+
+<section class="hero">
+<h2>Every AI plan you pay for, on&nbsp;one&nbsp;line.</h2>
+<p>Subway sends each message to the first plan, API key or model that can answer. When one hits its limit or goes offline, the next one picks up the same chat.</p>
+<div class="flex wrap"><a class="primary" href="#ride">Take a ride</a><a class="btn" href="#start">Get it running</a></div>
+</section>
+<div class="band" aria-hidden="true"><svg id="map" preserveAspectRatio="xMidYMid slice"></svg></div>
+
+<section class="group" id="ride" aria-labelledby="ride-title">
+<h2 class="groupTitle" id="ride-title">Take a ride</h2>
+<p class="lead">This route has five stops. Take something out of service, then send the next message.</p>
+<div class="ride">
+<div class="chat">
+<div id="log" role="log" aria-label="Sample chat" tabindex="0"></div>
+<div class="composer"><span id="next"></span><button type="button" class="primary" id="send">Send</button></div>
+</div>
+<div class="line-side">
+<div class="routeName"><span class="lineBadge" style="background:#0755b8" aria-hidden="true">E</span><strong>Everyday</strong></div>
+<div class="track"><div class="route" id="stops" style="--line:#0755b8"></div><div class="train" id="train"></div></div>
+</div>
+</div>
+<h3 id="changes-title">Service changes</h3>
+<div class="changes" id="changes" role="group" aria-labelledby="changes-title"></div>
+<p class="fineprint">This chat is scripted and no model is called. The routing rules are the ones Subway uses. Chats that carry on like this run through a <a href="docs.html#agents">Zo Agent</a>.</p>
+</section>
+
+<section class="group" id="dashboard" aria-labelledby="dashboard-title">
+<h2 class="groupTitle" id="dashboard-title">Try the dashboard</h2>
+<p class="lead">This is the real dashboard with sample plans, keys and machines. Change anything you like. Reloading puts it back.</p>
+<ol class="tasks" id="tasks">
+<li><button type="button" data-task="open"><span class="stopDot"></span><span><strong>Open a route</strong><small>See its stops in order</small></span></button></li>
+<li><button type="button" data-task="pause"><span class="stopDot"></span><span><strong>Pause the macbook</strong><small>Watch its stops drop out</small></span></button></li>
+<li><button type="button" data-task="run"><span class="stopDot"></span><span><strong>Run a prompt</strong><small>See which stop answers</small></span></button></li>
+<li><button type="button" data-task="add"><span class="stopDot"></span><span><strong>Add your own route</strong><small>Pick a color and stops</small></span></button></li>
+</ol>
+<iframe id="demo" src="demo.html" title="Subway dashboard with sample data"></iframe>
+</section>
+
+<section class="group" id="start" aria-labelledby="start-title">
+<h2 class="groupTitle" id="start-title">Get it running</h2>
+<p class="lead">Subway runs on your own computer. It finds the plans you are already signed in to, builds your first route from them and opens the dashboard.</p>
+<div class="terminal"><pre><code>git clone https://github.com/eabnelson/subway
+cd subway
+python3 -m subway</code></pre><button type="button" class="btn" id="copy">Copy</button></div>
+<div class="facts">
+<div><strong>What you need</strong><p>Python 3.9 or newer, and at least one of Codex, Claude Code or Antigravity signed in. There is nothing else to install.</p></div>
+<div><strong>What stays private</strong><p>Your routes stay on your computer, and messages go only to stops on the route you picked. Subway never opens your sign-in files.</p></div>
+<div><strong>What Zo adds</strong><p>With a <a href="https://www.zo.computer">Zo</a> workspace, whole chats carry on from stop to stop, and API keys, Zo models and other machines can be stops too.</p></div>
+</div>
+</section>
+
+<footer class="group">
+<p>Open source under the MIT license. Subway is an independent project. It is not affiliated with any transit agency, or with OpenAI, Anthropic or Google.</p>
+<p><a href="docs.html">Read the docs</a><a href="https://github.com/eabnelson/subway">Source on GitHub</a></p>
+</footer>
+</main>
+</body>
+</html>

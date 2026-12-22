@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Subway docs</title>
+<meta name="description" content="How Subway works: routes, stops, machines, costs, security, commands and settings.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="site.css">
+<script src="brand.js" defer></script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<!-- marks -->
+<main><header>
+<h1><a href="index.html">Subway</a></h1>
+<nav class="lines" aria-label="Site">
+<a href="index.html"><span class="lineBadge" style="background:#ffce00;color:#000" aria-hidden="true">T</span>Try it</a>
+<a href="https://github.com/eabnelson/subway"><span class="lineBadge" style="background:#d72728" aria-hidden="true">G</span>GitHub</a>
+</nav>
+</header>
+<div class="docs">
+<nav class="contents" aria-label="Contents"><ol>
+<li><a href="#what">What it does</a></li>
+<li><a href="#start">Quick start</a></li>
+<li><a href="#routes">Routes and stops</a></li>
+<li><a href="#out">When a stop is out</a></li>
+<li><a href="#agents">Chats that carry on</a></li>
+<li><a href="#machines">Machines</a></li>
+<li><a href="#providers">Providers and costs</a></li>
+<li><a href="#zo">Set up on Zo</a></li>
+<li><a href="#security">Security</a></li>
+<li><a href="#commands">Commands</a></li>
+<li><a href="#format">Route format</a></li>
+<li><a href="#settings">Settings</a></li>
+<li><a href="#limits">Known limits</a></li>
+</ol></nav>
+<article class="article">
+<section id="what">
+<h2>What it does</h2>
+<p>You may already pay for more than one AI plan, and each has its own limits. Subway puts them in one ordered list. Every message goes to the first one that can answer.</p>
+<p>That list is a <strong>route</strong>, and each entry is a <strong>stop</strong>. A stop can be:</p>
+<ul>
+<li>a plan you are signed in to on a computer: Codex, Claude or Gemini</li>
+<li>an API key saved in a Zo workspace</li>
+<li>a model that Zo provides, paid for with Zo credit</li>
+</ul>
+<p>Subway works on your own computer with only the first kind. Connecting a <a href="https://www.zo.computer">Zo</a> workspace adds the other two, more machines, and chats that carry on from one stop to the next.</p>
+</section>
+<section id="start">
+<h2>Quick start</h2>
+<p>You need Python 3.9 or newer and at least one of these apps, signed in: <a href="https://developers.openai.com/codex/cli/">Codex</a>, <a href="https://code.claude.com/docs/en/quickstart">Claude Code</a> or <a href="https://antigravity.google/docs/cli/getting-started/">Antigravity</a> for Gemini. Subway itself has nothing to install.</p>
+<pre><code>git clone https://github.com/eabnelson/subway
+cd subway
+python3 -m subway</code></pre>
+<p>Subway checks which plans are signed in, builds a first route called Everyday and opens the dashboard at <code>http://127.0.0.1:8070</code>. Press Control-C to stop it.</p>
+<p>If a plan is missing, run <code>python3 -m subway connect</code>. It starts that app’s own sign-in.</p>
+<h3>Send your first prompt</h3>
+<p>Open the Everyday route and choose <strong>Run prompt</strong>. Or use the command line:</p>
+<pre><code>echo "Name three uses for a paperclip" | python3 -m subway run everyday</code></pre>
+</section>
+<section id="routes">
+<h2>Routes and stops</h2>
+<p>Use the plus button at the top to add a route. Give it a name, then choose a source, a provider and a model for each stop. The first letter of the name becomes its badge. Click the badge to change its color.</p>
+<div class="route" style="--line:#0755b8">
+<div class="flow"><span class="roundel"><svg class="logo claude" aria-hidden="true"><use href="#mark-claude"/></svg></span><span class="grow txt"><strong>Claude Opus</strong><span class="stopMeta">Your Claude plan, on your laptop</span></span></div>
+<div class="flow"><span class="roundel"><svg class="logo openai" aria-hidden="true"><use href="#mark-openai"/></svg></span><span class="grow txt"><strong>GPT 6.3 Astra</strong><span class="stopMeta">Your Codex plan, on your laptop</span></span></div>
+<div class="flow"><span class="roundel"><svg class="logo zo" aria-hidden="true"><use href="#mark-zo"/></svg></span><span class="grow txt"><strong>Claude Opus 5.6</strong><span class="stopMeta">Zo credit, when both plans are out</span></span></div>
+</div>
+<p>You set the order and Subway keeps to it. It never moves a stop up because it is cheaper, faster or about to reset. When an earlier stop comes back, the next message uses it again.</p>
+<p>There are no spending rules. A route can use every stop on it, so leave paid stops off a route that should only use your plans.</p>
+<h3>Check a route before you use it</h3>
+<p>Open a route to see what each stop would do now. <strong>Preview routing</strong> shows who would answer if your first choice were offline or your plans were at their limits.</p>
+</section>
+<section id="out">
+<h2>When a stop is out</h2>
+<p>Subway checks every stop before it sends a message, and skips the ones that cannot answer.</p>
+<div class="wideTable"><table>
+<thead><tr><th>Status</th><th>What it means</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>Offline</td><td>The machine has not answered in the last five minutes.</td><td>Wake it up. Subway tries again after 2 minutes.</td></tr>
+<tr><td>At limit</td><td>The plan, key or model has no usage left.</td><td>Wait for the reset. Subway tries again after 10 minutes if the reset time is unknown.</td></tr>
+<tr><td>Not responding</td><td>The app or model failed, or took too long.</td><td>Nothing. Subway tries again after 2 minutes.</td></tr>
+<tr><td>Paused</td><td>You paused the machine.</td><td>Open it under Machines and choose Resume.</td></tr>
+<tr><td>Sign-in needed</td><td>The plan is not signed in on that machine.</td><td>Run <code>subway connect</code> there.</td></tr>
+<tr><td>Out of credit</td><td>The Zo workspace has no credit left.</td><td>Add credit in Zo.</td></tr>
+<tr><td>Unavailable</td><td>That machine, key or model is gone from the list.</td><td>Edit the stop and pick another.</td></tr>
+</tbody></table></div>
+<p>Limits belong to the account. If two machines are signed in to one account, a limit on one counts for both. A limit Subway cannot read never rules a stop out.</p>
+<p>If every stop is out, Subway asks the ones that looked offline once more. Then it tells you why each one failed.</p>
+<p>A stop that goes quiet may still finish its answer unseen, so moving on can use some of both plans.</p>
+</section>
+<section id="agents">
+<h2>Chats that carry on</h2>
+<p>A prompt run from the dashboard or the command line is one question and one answer. For a whole conversation, connect a Zo Agent to Subway and pick the route as its model.</p>
+<p>Subway then keeps the record of the chat: what was said, and every tool call, written down before it is sent. When a stop drops out partway, the next one gets that record and continues. Finished steps are not repeated. If a result was lost, the next stop first checks whether the step happened.</p>
+<ul>
+<li>You can change routes in the middle of a chat and keep the conversation.</li>
+<li>Every stop sees the same Zo tools, limited to what you granted the Agent.</li>
+<li>Agent work runs on the managed machine, API keys and Zo models. Connected computers answer text only, so an Agent passes them by.</li>
+<li>Chats are stored on your managed machine and deleted after 30 days without use.</li>
+</ul>
+<p>Agent backends are not turned on in every Zo workspace yet.</p>
+</section>
+<section id="machines">
+<h2>Machines</h2>
+<p>On your own computer, Subway has one machine: the one it runs on. With Zo there are two kinds.</p>
+<div class="wideTable"><table>
+<thead><tr><th>Kind</th><th>What it is</th><th>Good for</th></tr></thead>
+<tbody>
+<tr><td>Managed</td><td>A machine in Zo that runs Subway and can have its own sign-ins.</td><td>Routes that work while your laptop sleeps.</td></tr>
+<tr><td>Connected</td><td>Your own computer, joined to the workspace.</td><td>Using the plans already signed in there.</td></tr>
+</tbody></table></div>
+<p>A connected computer handles one message at a time. Another chat waits up to 30 seconds for it, then moves to its next stop, which may be a paid one.</p>
+<p>Pause a machine to take all its stops out of service. Its sign-ins stay as they are.</p>
+</section>
+<section id="providers">
+<h2>Providers and costs</h2>
+<p>API keys live in your Zo workspace as model backends. Subway lists them under Providers and never sees the keys themselves. Open a provider to see what each model has cost this month.</p>
+<ul>
+<li>Costs are for the calendar month so far, in UTC.</li>
+<li>A dash means Subway could not get a complete figure. It does not mean zero.</li>
+<li>An OpenRouter balance covers everything that key is used for, not only Subway.</li>
+</ul>
+<p>Subway adds no charge of its own. Your plans, keys, Zo models and managed machine are billed as they normally are. Each provider’s terms still apply, so check that yours allow the way you use your plan.</p>
+</section>
+<section id="zo">
+<h2>Set up on Zo</h2>
+<p>The <a href="https://github.com/eabnelson/subway/blob/main/deploy/zo/README.md">Zo setup guide</a> covers each step. In short:</p>
+<ol>
+<li>Create a managed machine and run <code>deploy/zo/setup.sh</code> on it.</li>
+<li>Create a service account for Subway with only the access your routes need.</li>
+<li>Add a Website that points to the dashboard, and fill in the settings file.</li>
+<li>Run <code>subway-login</code> on the machine to sign in to your plans.</li>
+<li>If you want, add an Agent backend and connect your other computers.</li>
+</ol>
+</section>
+<section id="security">
+<h2>Security</h2>
+<ul>
+<li><strong>Sign-ins stay where they are.</strong> Subway asks each app who is signed in and what is left. It never opens, copies or moves their credential files.</li>
+<li><strong>The local dashboard is only for this computer.</strong> It listens on <code>127.0.0.1</code> and refuses requests from other websites.</li>
+<li><strong>The hosted dashboard is only for its owner.</strong> Zo signs the visitor in, and Subway checks that it is you.</li>
+<li><strong>Prompts run without tools.</strong> A prompt sent from the dashboard or command line cannot read your files, run commands or reach your MCP servers. Subway turns those off in each app.</li>
+<li><strong>Two users on the managed machine.</strong> The web service cannot read the plans’ sign-ins. It can only start two fixed commands as the user who can.</li>
+<li><strong>Jobs for connected computers are used once.</strong> Each expires within a minute and is accepted only by the computer it names. Prompts never appear in a command.</li>
+</ul>
+<p>Messages go to whichever provider answers them. If a stop fails after receiving a message, the next provider receives it too. Use routes made of providers you trust with the same content.</p>
+<p>To report a security problem, follow <a href="https://github.com/eabnelson/subway/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+</section>
+<section id="commands">
+<h2>Commands</h2>
+<p>From the repository, use <code>python3 -m subway</code> or <code>bin/subway</code>. On a managed machine, use <code>subwayctl</code>.</p>
+<div class="wideTable"><table>
+<thead><tr><th>Command</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>subway</code></td><td>Opens the dashboard. Add <code>start --port 9000</code> for another port, or <code>start --no-browser</code>.</td></tr>
+<tr><td><code>subway connect</code></td><td>Signs in to your plans. Name one to do just that one, and add <code>--install</code> to install missing apps.</td></tr>
+<tr><td><code>subway status</code></td><td>Prints every plan, key, machine and route as JSON.</td></tr>
+<tr><td><code>subway show ROUTE</code></td><td>Prints one route and why any stop is out.</td></tr>
+<tr><td><code>subway run ROUTE</code></td><td>Sends the text on standard input down a route.</td></tr>
+<tr><td><code>subway save ROUTE</code></td><td>Adds a route from JSON on standard input. Add <code>--revision N</code> to change one.</td></tr>
+<tr><td><code>subway request</code></td><td>Sends one dashboard request, such as pausing a machine.</td></tr>
+</tbody></table></div>
+<p>To have an agent manage your routes, give it the <a href="https://github.com/eabnelson/subway/blob/main/skills/subway/SKILL.md">Subway skill</a>. The pencil button in the dashboard copies a prompt to start with.</p>
+</section>
+<section id="format">
+<h2>Route format</h2>
+<pre><code>{
+  "version": 1,
+  "name": "Everyday",
+  "color": "blue",
+  "stops": [
+    {"source": "subscription", "machine": "macbook",
+     "provider": "claude", "model": "opus"},
+    {"source": "api", "provider": "res_abc12345",
+     "model": "gpt-6.3-astra"},
+    {"source": "zo", "provider": "Zo",
+     "model": "anthropic/claude-opus-5-6"}
+  ]
+}</code></pre>
+<ul>
+<li><code>name</code> is up to 40 characters, and no two routes can share one.</li>
+<li><code>color</code> is red, orange, yellow, green, blue, purple, magenta, silver, lime, sky, brown or teal.</li>
+<li><code>stops</code> holds 1 to 128 stops, all different.</li>
+<li>For a subscription, <code>provider</code> is <code>codex</code>, <code>claude</code> or <code>gemini</code>. For an API key it is the ID of the model backend in Zo.</li>
+</ul>
+</section>
+<section id="settings">
+<h2>Settings</h2>
+<p>Subway needs no settings on your own computer. To change something, create <code>~/.config/subway/config.json</code>. A managed machine uses <code>/etc/subway/config.json</code>.</p>
+<div class="wideTable"><table>
+<thead><tr><th>Field</th><th>What it sets</th></tr></thead>
+<tbody>
+<tr><td><code>title</code></td><td>The name at the top of the dashboard.</td></tr>
+<tr><td><code>name</code></td><td>This machine’s name. On your own computer, set it only when connecting that computer to a hosted Subway.</td></tr>
+<tr><td><code>workspace</code></td><td>The ID of the Zo workspace that holds your keys and models.</td></tr>
+<tr><td><code>zoProfile</code></td><td>Which <code>zo</code> command profile to use, if you have more than one.</td></tr>
+<tr><td><code>origin</code></td><td>Hosted only. The dashboard’s address, starting with <code>https://</code>.</td></tr>
+<tr><td><code>owner</code></td><td>Hosted only. The ID of the one Zo user who may open the dashboard.</td></tr>
+<tr><td><code>backend</code></td><td>Hosted only. The Agent backend whose route picker to refresh.</td></tr>
+<tr><td><code>machines</code></td><td>Hosted only. Connected computers, each with a <code>name</code>, <code>id</code> and <code>command</code>.</td></tr>
+<tr><td><code>machine</code></td><td>Connected computers only. The ID of the machine that runs Subway.</td></tr>
+<tr><td><code>skill</code></td><td>The Zo Knowledge file that holds the Subway skill. Copied prompts then point to it.</td></tr>
+</tbody></table></div>
+<p>Routes are stored in <code>~/.subway</code>. Set <code>SUBWAY_DATA</code> to use another folder, or <code>SUBWAY_CONFIG</code> to use another settings file.</p>
+</section>
+<section id="limits">
+<h2>Known limits</h2>
+<ul>
+<li>Subway handles text. Images and files are not passed along.</li>
+<li>One prompt can be up to 64,000 characters, including the conversation so far.</li>
+<li>A plan has 95 seconds to answer a prompt from the dashboard. An Agent’s app is stopped after 10 minutes without an answer or a tool call.</li>
+<li>Subway reads limits through each app’s own commands. If an app changes how it reports them, the reading shows as unknown until Subway catches up.</li>
+<li>It runs on macOS and Linux. Windows is untested.</li>
+</ul>
+</section>
+</article>
+</div>
+</main>
+</body>
+</html>

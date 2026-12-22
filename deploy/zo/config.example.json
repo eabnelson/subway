@@ -1,0 +1,9 @@
+{
+  "title": "Your Cloud",
+  "name": "cloud",
+  "workspace": "wsp_REPLACE",
+  "owner": "usr_REPLACE",
+  "origin": "https://subway-REPLACE.zo.site",
+  "backend": "res_REPLACE",
+  "machines": []
+}
