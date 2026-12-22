@@ -1,16 +1,18 @@
 // The slow map behind every page, the copy buttons, and the docs' current section.
 const map=document.getElementById('map');
-let mapWidth=0;
+let mapWidth=0,resized;
 function drawMap(){
- // A phone's address bar changes the height while scrolling. Only the width matters.
- if(innerWidth===mapWidth)return;
- mapWidth=innerWidth;map.replaceChildren();
+ mapWidth=map.clientWidth;map.replaceChildren();
  // A phone shows little of the map around the page, so more lines run, and faster.
  if(innerWidth>620)drawLoading(map,4);else drawLoading(map,2.6,6)
 }
-drawMap();
-let resized;
-addEventListener('resize',()=>{clearTimeout(resized);resized=setTimeout(drawMap,200)});
+new ResizeObserver(()=>{
+ // Safari can get here before the stylesheet does, when the map has no size of its own yet.
+ // A phone's address bar changes the height while scrolling. Only the width matters.
+ if(getComputedStyle(map.parentElement).position!=='fixed'||map.clientWidth===mapWidth)return;
+ clearTimeout(resized);
+ if(mapWidth)resized=setTimeout(drawMap,200);else drawMap()
+}).observe(map);
 
 document.addEventListener('click',async e=>{
  const button=e.target.closest('[data-copy]');
