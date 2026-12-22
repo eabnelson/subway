@@ -62,23 +62,25 @@ function subwayDiagram(w,h,page){
   ['brown',[[east,y(.66)-brown],[x(.96),y(.66)-brown,1],[x(.96)-brown,y(.66),1],[off,y(.66)]]]
  ].map(([color,...lines])=>({color,lane,lines}))
 }
+// One line of the diagram as a path with rounded turns.
+function track(points,lane){
+ const n=v=>v.toFixed(1),minus=(a,b)=>[a[0]-b[0],a[1]-b[1]];
+ let d='M'+n(points[0][0])+' '+n(points[0][1]);
+ for(let i=1;i<points.length-1;i++){
+  const [a,b,c]=points.slice(i-1,i+2),p=minus(b,a),q=minus(c,b),u=Math.hypot(...p),v=Math.hypot(...q);
+  const cross=p[0]*q[1]-p[1]*q[0],angle=Math.abs(Math.atan2(cross,p[0]*q[0]+p[1]*q[1]));
+  const r=(1.6+b[2])*lane,t=r*Math.tan(angle/2);
+  d+='L'+n(b[0]-p[0]/u*t)+' '+n(b[1]-p[1]/u*t)+'A'+n(r)+' '+n(r)+' 0 0 '+(cross>0?1:0)+' '+n(b[0]+q[0]/v*t)+' '+n(b[1]+q[1]/v*t)
+ }
+ return d+'L'+n(points.at(-1)[0])+' '+n(points.at(-1)[1])
+}
+const trackWidth=lane=>lane-Math.max(1.5,lane*.16);
 // A few colors run at a time, on one line or two side by side. When one clears
 // the page, another follows. A slower pace starts with the lines already on the page.
 function drawLoading(svg,pace=1){
  const page=svg.clientWidth,h=svg.clientHeight,w=svg.parentElement.clientWidth,running=new Set(),between=(a,b)=>a+Math.random()*(b-a);
  const trunks=subwayDiagram(w,h,page),speed=(w+h)/3.4;
  svg.setAttribute('viewBox','0 0 '+page+' '+h);
- function track(points,lane){
-  const n=v=>v.toFixed(1),minus=(a,b)=>[a[0]-b[0],a[1]-b[1]];
-  let d='M'+n(points[0][0])+' '+n(points[0][1]);
-  for(let i=1;i<points.length-1;i++){
-   const [a,b,c]=points.slice(i-1,i+2),p=minus(b,a),q=minus(c,b),u=Math.hypot(...p),v=Math.hypot(...q);
-   const cross=p[0]*q[1]-p[1]*q[0],angle=Math.abs(Math.atan2(cross,p[0]*q[0]+p[1]*q[1]));
-   const r=(1.6+b[2])*lane,t=r*Math.tan(angle/2);
-   d+='L'+n(b[0]-p[0]/u*t)+' '+n(b[1]-p[1]/u*t)+'A'+n(r)+' '+n(r)+' 0 0 '+(cross>0?1:0)+' '+n(b[0]+q[0]/v*t)+' '+n(b[1]+q[1]/v*t)
-  }
-  return d+'L'+n(points.at(-1)[0])+' '+n(points.at(-1)[1])
- }
  function depart(wait,first){
   const free=trunks.filter(t=>!running.has(t)),trunk=free[Math.random()*free.length|0],back=Math.random()<.5;
   // Half the time only one of a pair runs.
@@ -88,7 +90,7 @@ function drawLoading(svg,pace=1){
   for(const points of lines){
    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
    path.setAttribute('d',track(points,trunk.lane));path.setAttribute('pathLength',100);
-   path.setAttribute('stroke',lineColors[trunk.color]);path.setAttribute('stroke-width',trunk.lane-Math.max(1.5,trunk.lane*.16));
+   path.setAttribute('stroke',lineColors[trunk.color]);path.setAttribute('stroke-width',trackWidth(trunk.lane));
    const time=(1.4+path.getTotalLength()/speed*1.5)*pace,start=first&&pace>1?-time*between(.2,.5):wait+between(0,.25);
    path.style.cssText='--time:'+time.toFixed(2)+'s;--wait:'+start.toFixed(2)+'s;--from:'+(back?-101:101)+';--to:'+(back?101:-101);
    path.addEventListener('animationend',()=>{path.remove();if(!--left){running.delete(trunk);depart(between(0,.3))}});

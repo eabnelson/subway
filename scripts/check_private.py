@@ -22,9 +22,13 @@ files = sp.run(
 found = 0
 for name in files:
     path = ROOT / name
-    if path.suffix in {".png", ".webp", ".lock"} or not path.is_file():
+    if path.suffix == ".lock" or not path.is_file():
         continue
-    for number, line in enumerate(path.read_text().splitlines(), 1):
+    try:
+        text = path.read_text()
+    except UnicodeDecodeError:
+        continue  # a picture or a video
+    for number, line in enumerate(text.splitlines(), 1):
         for what, pattern in RULES.items():
             if match := re.search(pattern, line):
                 found += 1

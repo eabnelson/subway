@@ -1,4 +1,4 @@
-![Subway: custom routes your agents can share](site/og.png)
+![Subway: custom routes your agents can share](site/og.jpg)
 
 # Subway
 

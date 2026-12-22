@@ -38,6 +38,45 @@ def used(marks, page):
     )
 
 
+def preview(page, path, picture, alt, video=None):
+    """The tags apps read to show a picture or a video for a link. They need full addresses."""
+    title = html.unescape(re.search(r"<title>(.*?)</title>", page)[1])
+    description = html.unescape(re.search(r'<meta name="description" content="([^"]*)"', page)[1])
+    size = [("width", "1200"), ("height", "630")]
+    tags = [
+        ("og:site_name", "Subway"),
+        # Discord plays the video only when the page says it is one.
+        ("og:type", "video.other" if video else "website"),
+        ("og:url", URL + path),
+        ("og:title", title),
+        ("og:description", description),
+        ("og:image", f"{URL}/{picture}"),
+        ("og:image:type", "image/jpeg"),
+        *(("og:image:" + name, value) for name, value in size),
+        ("og:image:alt", alt),
+    ]
+    if video:
+        tags += [
+            ("og:video", f"{URL}/{video}"),
+            ("og:video:secure_url", f"{URL}/{video}"),
+            ("og:video:type", "video/mp4"),
+            *(("og:video:" + name, value) for name, value in size),
+        ]
+    lines = [f'<meta property="{name}" content="{html.escape(value)}">' for name, value in tags]
+    for name, value in (
+        ("twitter:card", "summary_large_image"),
+        ("twitter:title", title),
+        ("twitter:description", description),
+        ("twitter:image", f"{URL}/{picture}"),
+        ("twitter:image:alt", alt),
+        ("theme-color", "#101113"),
+    ):
+        lines.append(f'<meta name="{name}" content="{html.escape(value)}">')
+    lines.append(f'<link rel="canonical" href="{html.escape(URL + path)}">')
+    lines.append('<link rel="apple-touch-icon" href="apple-touch-icon.png">')
+    return "\n".join(lines)
+
+
 def steps(text):
     """The agent instructions as part of the docs page."""
     parts = []
@@ -55,7 +94,7 @@ def build():
     shutil.copytree(APP / "devices", DIST / "devices")
     for source in (
         *(APP / name for name in ("app.css", "app.js", "brand.js", "icon.svg")),
-        *(SITE / name for name in ("site.css", "demo.css", "site.js", "example.js", "sample.js", "grain.svg", "og.png")),
+        *(SITE / name for name in ("site.css", "demo.css", "site.js", "example.js", "sample.js", "grain.svg", "og.jpg", "og-docs.jpg", "og.mp4", "apple-touch-icon.png")),
     ):
         shutil.copy(source, DIST)
     marks = (APP / "marks.html").read_text()
@@ -72,11 +111,13 @@ def build():
             + '<script src="sample.js" defer></script>\n',
         ),
     }
-    picture = html.escape(URL + "/og.png", quote=True)
     pages["index.html"] = pages["index.html"].replace(
-        "</head>",
-        f'<meta property="og:image" content="{picture}">\n'
-        '<meta name="twitter:card" content="summary_large_image">\n</head>',
+        "<!-- preview -->",
+        preview(pages["index.html"], "/", "og.jpg", "A message going down a route to the first stop that can answer", "og.mp4"),
+    )
+    pages["docs.html"] = pages["docs.html"].replace(
+        "<!-- preview -->",
+        preview(pages["docs.html"], "/docs.html", "og-docs.jpg", "Subway docs, with the first sections as stops on a line"),
     )
     agent = (SITE / "agent.md").read_text().replace(HOME, URL)
     docs = pages["docs.html"].replace("<!-- agent steps -->", steps(agent))

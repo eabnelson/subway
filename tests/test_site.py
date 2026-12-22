@@ -1,3 +1,4 @@
+import re
 import sys
 from pathlib import Path
 import unittest
@@ -29,6 +30,19 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(text.count("\n## ") + text.startswith("## "), page.count("<h2>"))
         self.assertIn("python3 -m subway save everyday < everyday.json", text)
         self.assertNotRegex(text, r"</?(p|li|td|span|svg|code)\b")
+
+
+    def test_every_page_has_a_link_preview(self):
+        build_site.build()
+        for name in ("index.html", "docs.html"):
+            page = (build_site.DIST / name).read_text()
+            self.assertNotIn("<!-- preview -->", page)
+            found = dict(re.findall(r'<meta (?:property|name)="([^"]+)" content="([^"]*)">', page))
+            for tag, most in (("og:image", 300_000), ("twitter:image", 300_000), ("og:video", 9_000_000)):
+                if tag == "og:video" and name != "index.html":
+                    continue
+                self.assertTrue(found[tag].startswith("https://"))
+                self.assertLess((build_site.DIST / found[tag].rsplit("/", 1)[1]).stat().st_size, most)
 
 
 if __name__ == "__main__":

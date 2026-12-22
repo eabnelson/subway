@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" style="color-scheme:dark">
+<!-- The picture and video behind link previews. scripts/make_previews.mjs draws them from this page. -->
+<head>
+<meta charset="utf-8">
+<base href="../subway/dashboard/">
+<link rel="stylesheet" href="app.css">
+<style>
+*{animation:none!important;transition:none!important}
+html,body{height:100%;margin:0;padding:0;overflow:hidden;background:#101113}
+#map{position:fixed;inset:0;width:100%;height:100%}
+#map path{fill:none;stroke-dasharray:100 202}
+main{position:fixed;inset:46px 50px;max-width:none;margin:0;padding:38px 44px 38px 46px;box-sizing:border-box;border-radius:38px;display:grid;grid-template-columns:minmax(0,1fr) 500px;gap:44px;
+ background:linear-gradient(165deg,#3a3c448c,#17181b9e 38%,#101113ad);
+ -webkit-backdrop-filter:blur(24px) saturate(1.7);backdrop-filter:blur(24px) saturate(1.7);
+ box-shadow:inset 0 2px 1px #ffffff5c,inset 2px 0 1px #ffffff1f,inset -2px 0 1px #ffffff1f,inset 0 -2px 1px #ffffff14,inset 0 0 54px #ffffff12,0 28px 80px #000000b3}
+main:before{content:"";position:absolute;inset:0;border-radius:inherit;background:url(../../site/grain.svg);opacity:.7}
+main>*{position:relative}
+.words{display:flex;flex-direction:column;justify-content:space-between}
+h1{font-size:142px;line-height:.8;letter-spacing:-.065em;margin:6px 0 0 -8px;font-weight:700}
+h2{font-size:56px;line-height:1.02;letter-spacing:-.05em;margin:0 0 -4px;font-weight:700}
+.scene{position:absolute;inset:0;display:grid;grid-template-rows:78px repeat(4,1fr);--line:#0755b8}
+.row{position:relative;display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:20px;align-items:center}
+.row>.lineBadge{width:72px;height:72px;font-size:45px}
+.row>.roundel{--size:58px;justify-self:center;z-index:2}
+.name{font-size:52px;letter-spacing:-.05em;font-weight:700;line-height:1}
+.row strong{font-size:28px;letter-spacing:-.035em;font-weight:700;line-height:1.1;white-space:nowrap}
+.about .stopMeta{font-size:20px;gap:0 18px;margin-top:6px;flex-wrap:nowrap;letter-spacing:-.02em}
+.about .stopMeta .roundel{--size:24px}.about .stopMeta .device{width:30px;height:25px}
+.about .stopMeta>span{gap:8px}
+.named{display:flex;align-items:center;justify-content:space-between}
+.row .connection{font-size:21px;font-weight:650;gap:9px;letter-spacing:-.02em}
+.row .connection svg{width:27px;height:27px}
+.sent{background:var(--line)!important}.sent svg{width:58%;height:58%;fill:var(--on-line)}
+.rail,.trip{position:absolute;left:31px;width:10px;background:var(--line)}
+.rail{opacity:.38}
+.trip i{position:absolute;left:50%;bottom:-13px;width:26px;height:26px;margin-left:-13px;border-radius:50%;background:#f5f5f5;box-shadow:0 0 22px #ffffff90}
+/* The docs picture */
+.docs .words{justify-content:flex-start;gap:34px}
+.docs h2{font-size:142px;line-height:.8;letter-spacing:-.065em;margin-left:-6px;color:#b9bac0}
+.stations{display:grid;grid-auto-rows:1fr;height:100%;--line:#0755b8;position:relative}
+.stations .row{grid-template-columns:72px 1fr}
+.stations .row:before{content:"";position:absolute;left:31px;width:10px;top:0;bottom:0;background:var(--line)}
+.stations .row:first-child:before{top:50%}.stations .row:last-child:before{bottom:50%}
+.stations i{box-sizing:border-box;position:relative;justify-self:center;width:34px;height:34px;border-radius:50%;background:#101113;border:7px solid #f5f5f5}
+.stations .row:first-child i{background:var(--line);width:44px;height:44px}
+.stations strong{font-size:37px;color:#b9bac0}.stations .row:first-child strong{color:var(--ink)}
+</style>
+</head>
+<body>
+<svg id="map" aria-hidden="true"></svg>
+<main><div class="words"><h1>Subway</h1><h2 id="line"></h2></div><div id="side"></div></main>
+<script src="brand.js"></script>
+<script src="../../site/card.js"></script>
+</body>
+</html>
