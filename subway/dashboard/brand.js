@@ -77,7 +77,7 @@ function track(points,lane){
 const trackWidth=lane=>lane-Math.max(1.5,lane*.16);
 // A few colors run at a time, on one line or two side by side. When one clears
 // the page, another follows. A slower pace starts with the lines already on the page.
-function drawLoading(svg,pace=1){
+function drawLoading(svg,pace=1,most){
  const page=svg.clientWidth,h=svg.clientHeight,w=svg.parentElement.clientWidth,running=new Set(),between=(a,b)=>a+Math.random()*(b-a);
  const trunks=subwayDiagram(w,h,page),speed=(w+h)/3.4;
  svg.setAttribute('viewBox','0 0 '+page+' '+h);
@@ -97,5 +97,5 @@ function drawLoading(svg,pace=1){
    svg.append(path)
   }
  }
- for(let i=0;i<(w<500?4:5);i++)depart(i*between(.1,.3),true)
+ for(let i=0;i<(most||(w<500?4:5));i++)depart(i*between(.1,.3),true)
 }

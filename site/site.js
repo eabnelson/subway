@@ -4,7 +4,9 @@ let mapWidth=0;
 function drawMap(){
  // A phone's address bar changes the height while scrolling. Only the width matters.
  if(innerWidth===mapWidth)return;
- mapWidth=innerWidth;map.replaceChildren();drawLoading(map,4)
+ mapWidth=innerWidth;map.replaceChildren();
+ // A phone shows little of the map around the page, so more lines run, and faster.
+ if(innerWidth>620)drawLoading(map,4);else drawLoading(map,2.6,6)
 }
 drawMap();
 let resized;

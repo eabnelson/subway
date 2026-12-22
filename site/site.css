@@ -26,7 +26,7 @@ main{isolation:isolate;max-width:972px;margin:32px auto;padding:42px 56px 14px;b
 main:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:url(grain.png) 0 0/512px;pointer-events:none}
 @media(min-resolution:1.5dppx){main:before{background-size:256px}}
 @media(min-resolution:2.5dppx){main:before{background-size:calc(512px/3)}}
-@media(prefers-reduced-transparency:reduce){main{background:var(--background);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(prefers-reduced-transparency:reduce){main{background:var(--background)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
 
 .hero{padding:44px 0 36px;border-bottom:var(--rule) solid #ffffff54}
 .hero h2{font-size:clamp(38px,7.4vw,64px);letter-spacing:-.05em;line-height:1;text-wrap:balance}
@@ -102,7 +102,7 @@ main:has(.docs):before{opacity:.6}
 }
 @media(max-width:620px){
  body{padding:0 9px}
- main{padding:26px 16px 6px;margin-block:9px;border-radius:22px}
+ main{padding:26px 16px 6px;margin-block:9px;border-radius:22px;background:linear-gradient(165deg,#3a3c4470,#17181b85 38%,#10111394);-webkit-backdrop-filter:blur(13px) saturate(1.8);backdrop-filter:blur(13px) saturate(1.8)}
  .lines{display:grid;justify-items:end;gap:7px}
  .lines a,.lines button{font-size:19px;letter-spacing:-.6px;gap:7px}
  .lines .lineBadge{width:26px;height:26px;font-size:16px}
