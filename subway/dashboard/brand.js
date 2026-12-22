@@ -99,3 +99,16 @@ function drawLoading(svg,pace=1,most){
  }
  for(let i=0;i<(most||(w<500?4:5));i++)depart(i*between(.1,.3),true)
 }
+// Safari can get here before the stylesheet does, when the drawing has no size of its own
+// yet, so wait for that. Then draw again whenever the width changes. A phone's address bar
+// changes the height while scrolling, so the height does not count.
+function keepDrawn(svg,draw){
+ let width=0,resized;
+ const redraw=()=>{width=svg.clientWidth;svg.replaceChildren();draw()};
+ new ResizeObserver(()=>{
+  const now=svg.clientWidth;
+  if(!now||now===width||!getComputedStyle(svg).getPropertyValue('--drawing'))return;
+  clearTimeout(resized);
+  if(width)resized=setTimeout(redraw,200);else redraw()
+ }).observe(svg)
+}

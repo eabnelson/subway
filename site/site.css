@@ -14,7 +14,7 @@ header h1 a{text-decoration:none}
 
 /* The map, and the frosted resin block the page is set in */
 .map{position:fixed;inset:0;z-index:-1;pointer-events:none}
-.map svg{display:block;width:100%;height:100%}
+.map svg{--drawing:1;display:block;width:100%;height:100%}
 .map path{fill:none;stroke-dasharray:100 202}
 @media(prefers-reduced-motion:no-preference){.map path{animation:ride var(--time) cubic-bezier(.3,.45,.45,1) var(--wait) both}}
 main{isolation:isolate;max-width:972px;margin:32px auto;padding:42px 56px 14px;border-radius:30px;

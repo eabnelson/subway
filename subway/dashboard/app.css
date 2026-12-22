@@ -26,7 +26,7 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;
 main:has(>#loading:not([hidden])){display:flex;flex-direction:column;height:max(100svh,460px);padding-bottom:0}
 .loading{position:relative;flex:1;pointer-events:none}
 .loading[hidden]{display:none}
-.loading svg{position:absolute;top:0;left:calc(50% - 50vw);width:100vw;height:100%}
+.loading svg{--drawing:1;position:absolute;top:0;left:calc(50% - 50vw);width:100vw;height:100%}
 .loading path{fill:none;stroke-dasharray:100 202}
 @media(prefers-reduced-motion:no-preference){
  .loading path{animation:ride var(--time) cubic-bezier(.3,.45,.45,1) var(--wait) both}

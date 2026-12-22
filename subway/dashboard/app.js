@@ -630,5 +630,6 @@ document.addEventListener('visibilitychange',resumeDashboard);
 addEventListener('focus',resumeDashboard);
 addEventListener('online',resumeDashboard);
 setInterval(checkDashboard,15000);
-drawLoading(document.querySelector('.loading svg'));
+const loadingMap=document.querySelector('.loading svg');
+keepDrawn(loadingMap,()=>drawLoading(loadingMap));
 syncDashboard();
