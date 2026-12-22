@@ -1,12 +1,14 @@
 """The dashboard's web server and the private store behind it."""
 
 from contextlib import contextmanager
+from functools import lru_cache
+import gzip
+import hashlib
 import html
 import json
 import os
 from pathlib import Path
 import sqlite3
-
 
 from subway import config, pool, routes
 
@@ -101,6 +103,13 @@ def page():
     return text.replace('<html lang="en"', '<html lang="en"' + rune).encode()
 
 
+@lru_cache(maxsize=64)
+def packed(path, changed):
+    """A file's tag and compressed bytes, worked out once per version of the file."""
+    raw = path.read_bytes()
+    return '"%s"' % hashlib.sha256(raw).hexdigest()[:20], gzip.compress(raw, 6)
+
+
 def allowed(env):
     """Only the owner gets in: through Zo's sign-in, or from this computer."""
     if config.HOSTED:
@@ -146,7 +155,7 @@ def answer(payload):
 
 
 def dashboard(env, start):
-    def send(status, body, mime="application/json", cache="no-store"):
+    def send(status, body, mime="application/json", cache="no-store", extra=()):
         start(
             status,
             [
@@ -157,6 +166,7 @@ def dashboard(env, start):
                 ("X-Content-Type-Options", "nosniff"),
                 ("Referrer-Policy", "no-referrer"),
                 ("X-Frame-Options", "DENY"),
+                *extra,
             ],
         )
         return [body]
@@ -171,7 +181,15 @@ def dashboard(env, start):
         return send("200 OK", page(), "text/html; charset=utf-8")
     if method == "GET" and path in STATIC:
         file = STATIC[path]
-        return send("200 OK", file.read_bytes(), TYPES[file.suffix], "no-cache")
+        tag, small = packed(file, file.stat().st_mtime_ns)
+        extra = [("ETag", tag), ("Vary", "Accept-Encoding")]
+        # Something between here and the browser may mark the tag as weak.
+        if env.get("HTTP_IF_NONE_MATCH", "").replace("W/", "") == tag:
+            return send("304 Not Modified", b"", TYPES[file.suffix], "no-cache", extra)
+        if "gzip" in env.get("HTTP_ACCEPT_ENCODING", ""):
+            extra.append(("Content-Encoding", "gzip"))
+            return send("200 OK", small, TYPES[file.suffix], "no-cache", extra)
+        return send("200 OK", file.read_bytes(), TYPES[file.suffix], "no-cache", extra)
     if path != "/api/router":
         return refuse("404 Not Found", "There is nothing here.")
     if method != "POST" or not same_origin(env):

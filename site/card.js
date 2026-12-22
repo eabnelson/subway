@@ -102,6 +102,6 @@ function drawDocs(){
  scenes.length=0
 }
 drawTracks();
-document.getElementById('line').innerHTML='Setup custom<br>routes your<br>agents can share';
+document.getElementById('line').innerHTML='Set up custom<br>routes your<br>agents can share';
 if(location.hash==='#docs')drawDocs();else drawScenes();
 seek(0);

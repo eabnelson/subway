@@ -1,3 +1,4 @@
+import gzip
 import io
 import json
 import os
@@ -60,6 +61,15 @@ class WebTests(unittest.TestCase):
         self.assertIn(b"<svg", self.call("/devices/mini.svg"))
         for path in ("/../router.py", "/devices/../web.py", "/index.html", "/marks.html"):
             self.call(path, status=404)
+
+    def test_files_are_sent_once_and_compressed(self):
+        path = web.STATIC["/app.js"]
+        tag = web.packed(path, path.stat().st_mtime_ns)[0]
+        small = self.call("/app.js", HTTP_ACCEPT_ENCODING="gzip, br")
+        self.assertEqual(gzip.decompress(small), path.read_bytes())
+        self.assertEqual(self.call("/app.js"), path.read_bytes())
+        for known in (tag, "W/" + tag):
+            self.assertEqual(self.call("/app.js", status=304, HTTP_IF_NONE_MATCH=known), b"")
 
     def test_other_sites_cannot_reach_a_local_dashboard(self):
         self.call("/", HTTP_HOST="evil.test:8070", status=403)
