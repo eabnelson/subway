@@ -38,11 +38,13 @@ class SiteTest(unittest.TestCase):
             page = (build_site.DIST / name).read_text()
             self.assertNotIn("<!-- preview -->", page)
             found = dict(re.findall(r'<meta (?:property|name)="([^"]+)" content="([^"]*)">', page))
-            for tag, most in (("og:image", 300_000), ("twitter:image", 300_000), ("og:video", 9_000_000)):
-                if tag == "og:video" and name != "index.html":
-                    continue
+            for tag in ("og:image", "twitter:image"):
                 self.assertTrue(found[tag].startswith("https://"))
-                self.assertLess((build_site.DIST / found[tag].rsplit("/", 1)[1]).stat().st_size, most)
+                # WhatsApp may skip bigger pictures.
+                self.assertLess((build_site.DIST / found[tag].rsplit("/", 1)[1]).stat().st_size, 300_000)
+            self.assertEqual("og:video" in found, name == "index.html")
+        # Messages loads at most 10 MB for one preview.
+        self.assertLess((ROOT / "site" / "og.mp4").stat().st_size, 9_000_000)
 
 
 if __name__ == "__main__":

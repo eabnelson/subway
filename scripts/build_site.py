@@ -25,6 +25,9 @@ SITE = ROOT / "site"
 DIST = ROOT / "dist"
 HOME = "https://get-subway-mycloud.zo.site"
 URL = os.environ.get("SITE_URL", HOME).rstrip("/")
+# Zo Websites send an .mp4 as a plain download, which apps will not play, so the video comes
+# from this repository through a CDN that sends it as video.
+VIDEO = "https://cdn.jsdelivr.net/gh/eabnelson/subway@main/site/og.mp4"
 
 
 def used(marks, page):
@@ -57,8 +60,8 @@ def preview(page, path, picture, alt, video=None):
     ]
     if video:
         tags += [
-            ("og:video", f"{URL}/{video}"),
-            ("og:video:secure_url", f"{URL}/{video}"),
+            ("og:video", video),
+            ("og:video:secure_url", video),
             ("og:video:type", "video/mp4"),
             *(("og:video:" + name, value) for name, value in size),
         ]
@@ -94,7 +97,7 @@ def build():
     shutil.copytree(APP / "devices", DIST / "devices")
     for source in (
         *(APP / name for name in ("app.css", "app.js", "brand.js", "icon.svg")),
-        *(SITE / name for name in ("site.css", "demo.css", "site.js", "example.js", "sample.js", "grain.svg", "og.jpg", "og-docs.jpg", "og.mp4", "apple-touch-icon.png")),
+        *(SITE / name for name in ("site.css", "demo.css", "site.js", "example.js", "sample.js", "grain.svg", "og.jpg", "og-docs.jpg", "apple-touch-icon.png")),
     ):
         shutil.copy(source, DIST)
     marks = (APP / "marks.html").read_text()
@@ -113,7 +116,7 @@ def build():
     }
     pages["index.html"] = pages["index.html"].replace(
         "<!-- preview -->",
-        preview(pages["index.html"], "/", "og.jpg", "A message going down a route to the first stop that can answer", "og.mp4"),
+        preview(pages["index.html"], "/", "og.jpg", "A message going down a route to the first stop that can answer", VIDEO),
     )
     pages["docs.html"] = pages["docs.html"].replace(
         "<!-- preview -->",
