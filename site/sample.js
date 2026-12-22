@@ -11,7 +11,7 @@ const limits=(short,shortReset,weekly,weeklyReset)=>[
  {label:'Weekly',left:weekly,reset:start+weeklyReset*DAY,group:'main'}
 ];
 const GPT=['gpt-6.3-astra','gpt-6.2-sol','gpt-6.1-terra','gpt-6-luna'];
-const CLAUDE=['fable','opus','sonnet','haiku'];
+const CLAUDE=['claude-fable-5-2','claude-opus-5-6','claude-sonnet-5-6','claude-haiku-5-5'];
 const GEMINI=['gemini-4-neon-high','gemini-4-neon-low','gemini-helium'];
 const plan=(account,name,models,windows)=>({signed:true,state:'connected',plan:name,models,windows,account,blocked:false});
 const codex=plan('c1','ChatGPT Pro',GPT,limits(71,2.4,58,3.2));
@@ -40,10 +40,10 @@ const api=(provider,model)=>({source:'api',provider,model});
 const zo=model=>({source:'zo',provider:'Zo',model});
 const route=(id,name,color,...stops)=>({id,revision:1,doc:{version:1,name,color,stops}});
 const routes=[
- route('everyday','Everyday','blue',sub('macbook','claude','opus'),sub('macbook','codex','gpt-6.3-astra'),sub('cloud','claude','opus'),api('openai','gpt-6.3-astra'),zo('anthropic/claude-opus-5-6')),
- route('refactors','Big refactors','red',sub('studio','claude','fable'),sub('studio','codex','gpt-6.3-astra'),api('anthropic','claude-fable-5-2')),
- route('overnight','Overnight agents','purple',sub('cloud','codex','gpt-6.3-astra'),sub('cloud','claude','opus'),api('openrouter','moonshot/kimi-k3.1-pro'),zo('openai/gpt-6.3-astra')),
- route('quick','Quick answers','yellow',sub('macbook','gemini','gemini-helium'),sub('macbook','claude','haiku'),api('openai','gpt-6-luna'))
+ route('everyday','Everyday','blue',sub('macbook','claude','claude-opus-5-6'),sub('macbook','codex','gpt-6.3-astra'),sub('cloud','claude','claude-opus-5-6'),api('openai','gpt-6.3-astra'),zo('anthropic/claude-opus-5-6')),
+ route('refactors','Big refactors','red',sub('studio','claude','claude-fable-5-2'),sub('studio','codex','gpt-6.3-astra'),api('anthropic','claude-fable-5-2')),
+ route('overnight','Overnight agents','purple',sub('cloud','codex','gpt-6.3-astra'),sub('cloud','claude','claude-opus-5-6'),api('openrouter','moonshot/kimi-k3.1-pro'),zo('openai/gpt-6.3-astra')),
+ route('quick','Quick answers','yellow',sub('macbook','gemini','gemini-helium'),sub('macbook','claude','claude-haiku-5-5'),api('openai','gpt-6-luna'))
 ];
 
 // The same order of checks as the server.

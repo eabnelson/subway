@@ -3,26 +3,26 @@
 const stop=(mark,model,by,on,place,needs,via)=>({mark,model,by,on,place,needs,via:via||mark});
 const routes=[
  {name:'Everyday',color:'blue',stops:[
-  stop('claude','Claude Opus','Claude','macbook','laptop',['macbook','claude']),
+  stop('claude','Claude Opus 5.6','Claude','macbook','laptop',['macbook','claude']),
   stop('openai','GPT 6.3 Astra','Codex','macbook','laptop',['macbook','codex']),
-  stop('claude','Claude Opus','Claude','cloud','cloud',['claude']),
+  stop('claude','Claude Opus 5.6','Claude','cloud','cloud',['claude']),
   stop('openai','GPT 6.3 Astra','OpenAI API','Zo Cloud','cloud',['openai'])],
   messages:['Add a test for refunds','Open a pull request','Fix the failing checkout test','Tidy up the README','Explain this error','Rename the config file']},
  {name:'Big refactors',color:'red',stops:[
-  stop('claude','Claude Fable','Claude','studio','studio',['studio','claude']),
+  stop('claude','Claude Fable 5.2','Claude','studio','studio',['studio','claude']),
   stop('openai','GPT 6.3 Astra','Codex','studio','studio',['studio','codex']),
   stop('claude','Claude Fable 5.2','Anthropic API','Zo Cloud','cloud',['anthropic']),
   stop('claude','Claude Opus 5.6','Zo','Zo Cloud','cloud',[],'zo')],
   messages:['Split up the billing service','Move the tests to match','Remove the old billing code','Merge the two user tables','Replace the date library','Break up the settings page']},
  {name:'Overnight agents',color:'purple',stops:[
   stop('openai','GPT 6.3 Astra','Codex','cloud','cloud',['codex']),
-  stop('claude','Claude Opus','Claude','cloud','cloud',['claude']),
+  stop('claude','Claude Opus 5.6','Claude','cloud','cloud',['claude']),
   stop('openrouter','Kimi K3.1 Pro','OpenRouter','Zo Cloud','cloud',[]),
   stop('openai','GPT 6.3 Astra','Zo','Zo Cloud','cloud',[],'zo')],
   messages:['Review today’s pull requests','Summarize the error logs','Update the changelog','Look for unused code','Check for slow queries','Sort the new bug reports']},
  {name:'Quick answers',color:'yellow',stops:[
   stop('gemini','Gemini Helium','Gemini','macbook','laptop',['macbook','gemini']),
-  stop('claude','Claude Haiku','Claude','macbook','laptop',['macbook','claude']),
+  stop('claude','Claude Haiku 5.5','Claude','macbook','laptop',['macbook','claude']),
   stop('openai','GPT 6 Luna','OpenAI API','Zo Cloud','cloud',['openai']),
   stop('gemini','Gemini Helium','Zo','Zo Cloud','cloud',[],'zo')],
   messages:['Translate this to Spanish','Suggest a function name','What does this regex do?','Shorten this sentence','Write a commit message','Convert this to JSON']}

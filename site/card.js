@@ -4,20 +4,20 @@ const SCENE=3.25,SETTLED=2.15;
 const stop=(mark,model,by,on,place,state,via=mark)=>({mark,model,by,on,place,state,via});
 const scenes=[
  {name:'Everyday',color:'blue',text:'Fix the failing checkout test',stops:[
-  stop('claude','Claude Opus','Claude','macbook','laptop','Offline'),
-  stop('claude','Claude Opus','Claude','cloud','cloud',''),
+  stop('claude','Claude Opus 5.6','Claude','macbook','laptop','Offline'),
+  stop('claude','Claude Opus 5.6','Claude','cloud','cloud',''),
   stop('openai','GPT 6.3 Astra','OpenAI API','Zo Cloud','cloud','')]},
  {name:'Big refactors',color:'red',text:'Split up the billing service',stops:[
-  stop('claude','Claude Fable','Claude','studio','studio','At limit'),
+  stop('claude','Claude Fable 5.2','Claude','studio','studio','At limit'),
   stop('openai','GPT 6.3 Astra','Codex','studio','studio',''),
   stop('claude','Claude Opus 5.6','Zo','Zo Cloud','cloud','','zo')]},
  {name:'Overnight agents',color:'purple',text:'Review today’s pull requests',stops:[
   stop('openai','GPT 6.3 Astra','Codex','cloud','cloud',''),
-  stop('claude','Claude Opus','Claude','cloud','cloud',''),
+  stop('claude','Claude Opus 5.6','Claude','cloud','cloud',''),
   stop('openrouter','Kimi K3.1 Pro','OpenRouter','Zo Cloud','cloud','')]},
  {name:'Quick answers',color:'yellow',text:'Translate this to Spanish',stops:[
   stop('gemini','Gemini Helium','Gemini','macbook','laptop','Offline'),
-  stop('claude','Claude Haiku','Claude','macbook','laptop','Offline'),
+  stop('claude','Claude Haiku 5.5','Claude','macbook','laptop','Offline'),
   stop('openai','GPT 6 Luna','OpenAI API','Zo Cloud','cloud','')]}
 ];
 const LENGTH=SCENE*scenes.length;
