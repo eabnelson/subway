@@ -1,9 +1,24 @@
-// The moving map on the landing page, and the current section in the docs.
+// The slow map behind every page, the copy buttons, and the docs' current section.
 const map=document.getElementById('map');
-if(map){
- drawLoading(map);
- new IntersectionObserver(([band])=>map.parentElement.classList.toggle('resting',!band.isIntersecting)).observe(map)
+let mapWidth=0;
+function drawMap(){
+ // A phone's address bar changes the height while scrolling. Only the width matters.
+ if(innerWidth===mapWidth)return;
+ mapWidth=innerWidth;map.replaceChildren();drawLoading(map,4)
 }
+drawMap();
+let resized;
+addEventListener('resize',()=>{clearTimeout(resized);resized=setTimeout(drawMap,200)});
+
+document.addEventListener('click',async e=>{
+ const button=e.target.closest('[data-copy]');
+ if(!button)return;
+ const label=button.querySelector('[role=status]'),before=button.dataset.label||=label.textContent;
+ try{await navigator.clipboard.writeText(document.getElementById(button.dataset.copy).content.textContent.trim()+'\n');label.textContent='Copied'}
+ catch{label.textContent='Could not copy'}
+ clearTimeout(button.timer);button.timer=setTimeout(()=>label.textContent=before,2000)
+});
+
 const contents=[...document.querySelectorAll('.contents a')];
 if(contents.length){
  const sections=contents.map(link=>document.querySelector(link.getAttribute('href')));

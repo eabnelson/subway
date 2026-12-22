@@ -1,10 +1,7 @@
 /* The dashboard when it sits inside the landing page. */
-.embed main{padding:20px 0 14px}
+.embed body{background:none;padding:0}
+.embed main{padding:0 0 14px}
 .embed h1{display:none}
 .embed header{grid-template-columns:minmax(0,1fr);padding-bottom:16px}
 .embed .account{display:flex;align-items:center;justify-content:space-between;text-align:left}
-.beacon{animation:beacon 1.1s ease-out infinite;outline:0!important}
-.stationRow.beacon,.quota.beacon{border-radius:8px}
-@keyframes beacon{from{box-shadow:0 0 0 0 #8cbaffcc,inset 0 0 0 2px #8cbaff}to{box-shadow:0 0 0 14px #8cbaff00,inset 0 0 0 2px #8cbaff}}
-@media(max-width:620px){.embed main{padding:14px 12px 10px}}
-@media(prefers-reduced-motion:reduce){.beacon{animation:none;box-shadow:0 0 0 3px #8cbaff}}
+@media(max-width:620px){.embed main{padding:0 0 10px}}

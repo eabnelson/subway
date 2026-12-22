@@ -68,7 +68,6 @@ function current({id,revision}){
  return found
 }
 const tell=message=>embedded&&parent.postMessage({subway:message},'*');
-const done=task=>tell({done:task});
 let loaded=false;
 const operations={
  async state(){await pause(loaded?200:embedded?1500:3500);loaded=true;return state()},
@@ -76,14 +75,13 @@ const operations={
  async save({id,revision,doc}){
   await pause(350);
   if(revision){const r=current({id,revision});r.doc=copy(doc);r.revision++}
-  else{routes.push({id,revision:1,doc:copy(doc)});done('add')}
+  else routes.push({id,revision:1,doc:copy(doc)});
   return state()
  },
  async delete(data){await pause(250);routes.splice(routes.indexOf(current(data)),1);return state()},
  async pause({name,paused}){
   await pause(250);
   machines.find(m=>m.name===name).paused=paused;
-  if(paused&&name==='macbook')done('pause');
   return state()
  },
  async run(data){
@@ -92,7 +90,6 @@ const operations={
   const label=stop=>stop.model.split('/').pop()+(stop.machine?' on '+stop.machine:'');
   if(at<0)throw Error('No stop is available. '+stops.map((s,i)=>label(s)+': '+reasons[i].toLowerCase()).join('; ')+'.');
   const skipped=stops.slice(0,at).map((s,i)=>label(s)+' ('+reasons[i].toLowerCase()+')');
-  done('run');
   return {stop:stops[at],skipped:[],text:'This is a sample reply. No model was called.\n\n'+
    (skipped.length?'Skipped '+skipped.join(', ')+', so stop '+(at+1)+' answered.':'The first stop was ready, so it answered.')}
  }
@@ -105,32 +102,8 @@ window.fetch=async(url,options)=>{
 };
 if(!embedded)return;
 
-// Inside the landing page, the frame grows with the dashboard, and the page can
-// ask it to point at the control a task needs.
+// Inside the landing page, the frame grows with the dashboard.
 document.documentElement.classList.add('embed');
-const find=action=>document.querySelector('[data-do="'+action+'"]');
-const open=(row,inside)=>{
- if(find(row)?.getAttribute('aria-expanded')==='false')find(row).click();
- return document.querySelector(inside)
-};
-const targets={
- open:()=>find('profile:0'),
- pause:()=>open('computer:0','.machineInfo [data-do="toggle"]'),
- run:()=>open('profile:0','[data-do="runForm"]'),
- add:()=>find('new')
-};
-addEventListener('message',e=>{
- const target=targets[e.data?.subway?.show]?.();
- if(!target)return;
- document.querySelector('.beacon')?.classList.remove('beacon');
- target.classList.add('beacon');
- target.focus({preventScroll:true});
- tell({at:target.getBoundingClientRect().top+scrollY})
-});
-document.addEventListener('click',e=>{
- document.querySelector('.beacon')?.classList.remove('beacon');
- if(e.target.closest('[data-do="profile:0"]'))done('open')
-},true);
 addEventListener('DOMContentLoaded',()=>{
  const main=document.querySelector('main');
  const measure=()=>{

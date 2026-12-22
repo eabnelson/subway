@@ -4,19 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Subway: all your AI plans in one place</title>
-<meta name="description" content="All your AI plans in one place. When one hits its limit, the next one takes over.">
+<title>Subway: custom routes your agents can share</title>
+<meta name="description" content="Each message goes to the first AI plan, API key or model on your route that can answer.">
 <meta property="og:title" content="Subway">
-<meta property="og:description" content="All your AI plans in one place.">
+<meta property="og:description" content="Setup custom routes your agents can share">
 <link rel="icon" href="icon.svg">
+<link rel="alternate" type="text/markdown" title="Docs for agents" href="docs.md">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="site.css">
 <script src="brand.js" defer></script>
 <script src="site.js" defer></script>
-<script src="chat.js" defer></script>
+<script src="example.js" defer></script>
 </head>
 <body>
-<!-- marks -->
+<div class="map" aria-hidden="true"><svg id="map"></svg></div>
 <main><header>
 <h1>Subway</h1>
 <nav class="lines" aria-label="Site">
@@ -26,50 +27,23 @@
 </header>
 
 <section class="hero">
-<h2>All your AI plans in one place.</h2>
-<p>When one hits its limit, the next one takes over.</p>
-<a class="primary" href="#start">Get started</a>
-</section>
-<div class="band" aria-hidden="true"><svg id="map" preserveAspectRatio="xMidYMid slice"></svg></div>
-
-<section class="group" id="try" aria-labelledby="try-title">
-<h2 class="groupTitle" id="try-title">Try it</h2>
-<div class="demoChat">
-<div class="chat">
-<div id="log" role="log" aria-label="Sample chat" tabindex="0"></div>
-<div class="composer"><span id="next"></span><button type="button" class="primary" id="send">Send</button></div>
-</div>
-<div>
-<div class="routeName"><span class="lineBadge" style="background:#0755b8" aria-hidden="true">E</span><strong>Everyday</strong></div>
-<div class="track"><div class="route" id="stops" style="--line:#0755b8"></div><div class="current" id="current"></div></div>
-</div>
-</div>
-<div class="switches" id="switches" role="group" aria-label="What is available"></div>
-<p class="fineprint">Sample chat. Full conversations need a <a href="docs.html#agents">Zo Agent</a>.</p>
+<h2>Setup custom routes your agents can share</h2>
+<div class="example" id="example" role="img" aria-label="An example route. Each message tries the stops in order and goes to the first one that is not offline or at its limit."></div>
 </section>
 
-<section class="group" id="dashboard" aria-labelledby="dashboard-title">
-<h2 class="groupTitle" id="dashboard-title">Dashboard</h2>
-<ol class="tasks" id="tasks">
-<li><button type="button" data-task="open"><span class="stopDot"></span><strong>Open a route</strong></button></li>
-<li><button type="button" data-task="pause"><span class="stopDot"></span><strong>Pause a machine</strong></button></li>
-<li><button type="button" data-task="run"><span class="stopDot"></span><strong>Run a prompt</strong></button></li>
-<li><button type="button" data-task="add"><span class="stopDot"></span><strong>Add a route</strong></button></li>
-</ol>
+<section class="group" aria-label="Dashboard demo">
 <iframe id="demo" src="demo.html" title="Subway dashboard with sample data"></iframe>
 </section>
 
 <section class="group" id="start" aria-labelledby="start-title">
 <h2 class="groupTitle" id="start-title">Get started</h2>
-<div class="terminal"><pre><code>git clone https://github.com/eabnelson/subway
-cd subway
-python3 -m subway</code></pre><button type="button" class="btn" id="copy">Copy</button></div>
-<p class="fineprint">Needs Python 3.9+ and Codex, Claude Code or Antigravity.</p>
+<div class="lines">
+<a href="docs.html"><span class="lineBadge" style="background:#0755b8" aria-hidden="true">D</span>Docs</a>
+<button type="button" data-copy="agent"><span class="lineBadge" style="background:#ffce00;color:#000" aria-hidden="true">C</span><span role="status">Copy agent instructions</span></button>
+</div>
 </section>
-
-<footer class="group">
-<p>MIT license. Not affiliated with any transit agency, OpenAI, Anthropic or Google.</p>
-</footer>
 </main>
+<template id="agent"><!-- agent --></template>
+<!-- marks -->
 </body>
 </html>

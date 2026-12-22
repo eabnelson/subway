@@ -63,8 +63,8 @@ function subwayDiagram(w,h,page){
  ].map(([color,...lines])=>({color,lane,lines}))
 }
 // A few colors run at a time, on one line or two side by side. When one clears
-// the page, another follows.
-function drawLoading(svg){
+// the page, another follows. A slower pace starts with the lines already on the page.
+function drawLoading(svg,pace=1){
  const page=svg.clientWidth,h=svg.clientHeight,w=svg.parentElement.clientWidth,running=new Set(),between=(a,b)=>a+Math.random()*(b-a);
  const trunks=subwayDiagram(w,h,page),speed=(w+h)/3.4;
  svg.setAttribute('viewBox','0 0 '+page+' '+h);
@@ -79,7 +79,7 @@ function drawLoading(svg){
   }
   return d+'L'+n(points.at(-1)[0])+' '+n(points.at(-1)[1])
  }
- function depart(wait){
+ function depart(wait,first){
   const free=trunks.filter(t=>!running.has(t)),trunk=free[Math.random()*free.length|0],back=Math.random()<.5;
   // Half the time only one of a pair runs.
   const lines=trunk.lines.length>1&&Math.random()<.5?[trunk.lines[Math.random()*2|0]]:trunk.lines;
@@ -89,11 +89,11 @@ function drawLoading(svg){
    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
    path.setAttribute('d',track(points,trunk.lane));path.setAttribute('pathLength',100);
    path.setAttribute('stroke',lineColors[trunk.color]);path.setAttribute('stroke-width',trunk.lane-Math.max(1.5,trunk.lane*.16));
-   const time=1.4+path.getTotalLength()/speed*1.5;
-   path.style.cssText='--time:'+time.toFixed(2)+'s;--wait:'+(wait+between(0,.25)).toFixed(2)+'s;--from:'+(back?-101:101)+';--to:'+(back?101:-101);
+   const time=(1.4+path.getTotalLength()/speed*1.5)*pace,start=first&&pace>1?-time*between(.2,.5):wait+between(0,.25);
+   path.style.cssText='--time:'+time.toFixed(2)+'s;--wait:'+start.toFixed(2)+'s;--from:'+(back?-101:101)+';--to:'+(back?101:-101);
    path.addEventListener('animationend',()=>{path.remove();if(!--left){running.delete(trunk);depart(between(0,.3))}});
    svg.append(path)
   }
  }
- for(let i=0;i<(w<500?4:5);i++)depart(i*between(.1,.3))
+ for(let i=0;i<(w<500?4:5);i++)depart(i*between(.1,.3),true)
 }

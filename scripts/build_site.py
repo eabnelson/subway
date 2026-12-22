@@ -3,10 +3,9 @@
     python3 scripts/build_site.py            # a folder to publish anywhere
     python3 scripts/build_site.py --serve    # and look at it on this computer
 
-Set SITE_URL to the published address, such as https://example.com/subway, to give
-shared links a preview picture.
-
 The pages load the dashboard's own stylesheet, logos and code, so they always match it.
+docs.md is the docs page as Markdown, and llms.txt points agents to it. Set SITE_URL if you
+publish somewhere other than the project's own site.
 """
 
 import functools
@@ -14,13 +13,41 @@ import html
 import http.server
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
+
+from markdown import markdown
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "subway" / "dashboard"
 SITE = ROOT / "site"
 DIST = ROOT / "dist"
+HOME = "https://get-subway-mycloud.zo.site"
+URL = os.environ.get("SITE_URL", HOME).rstrip("/")
+
+
+def used(marks, page):
+    """Only the logos a page shows, so its text is not buried under them."""
+    names = set(re.findall(r'href="#(mark-[\w-]+)"', page))
+    return re.sub(
+        r'\s*<symbol[^>]*\bid="([^"]+)".*?</symbol>',
+        lambda m: m[0] if m[1] in names else "",
+        marks,
+        flags=re.S,
+    )
+
+
+def steps(text):
+    """The agent instructions as part of the docs page."""
+    parts = []
+    for block in text.strip().split("\n\n"):
+        lines = [re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(x, quote=False)) for x in block.split("\n")]
+        if lines[0].startswith("1. "):
+            parts.append("<ol>" + "".join("<li>" + x.split(". ", 1)[1] + "</li>\n" for x in lines) + "</ol>")
+        elif len(lines) > 1:
+            parts.append("<p>" + lines[0] + "</p>\n<ul>" + "".join("<li>" + x[2:] + "</li>\n" for x in lines[1:]) + "</ul>")
+    return "\n".join(parts)
 
 
 def build():
@@ -28,7 +55,7 @@ def build():
     shutil.copytree(APP / "devices", DIST / "devices")
     for source in (
         *(APP / name for name in ("app.css", "app.js", "brand.js", "icon.svg")),
-        *(SITE / name for name in ("site.css", "demo.css", "site.js", "chat.js", "sample.js", "og.png")),
+        *(SITE / name for name in ("site.css", "demo.css", "site.js", "example.js", "sample.js", "og.png")),
     ):
         shutil.copy(source, DIST)
     marks = (APP / "marks.html").read_text()
@@ -45,15 +72,25 @@ def build():
             + '<script src="sample.js" defer></script>\n',
         ),
     }
-    if url := os.environ.get("SITE_URL", "").rstrip("/"):
-        picture = html.escape(url + "/og.png", quote=True)
-        pages["index.html"] = pages["index.html"].replace(
-            "</head>",
-            f'<meta property="og:image" content="{picture}">\n'
-            '<meta name="twitter:card" content="summary_large_image">\n</head>',
-        )
+    picture = html.escape(URL + "/og.png", quote=True)
+    pages["index.html"] = pages["index.html"].replace(
+        "</head>",
+        f'<meta property="og:image" content="{picture}">\n'
+        '<meta name="twitter:card" content="summary_large_image">\n</head>',
+    )
+    agent = (SITE / "agent.md").read_text().replace(HOME, URL)
+    docs = pages["docs.html"].replace("<!-- agent steps -->", steps(agent))
+    pages["docs.html"] = docs.replace("<!-- marks -->", used(marks, docs))
     for name, page in pages.items():
-        (DIST / name).write_text(page.replace("<!-- marks -->", marks))
+        page = page.replace("<!-- marks -->", marks).replace("<!-- agent -->", html.escape(agent))
+        (DIST / name).write_text(page)
+    title = "# Subway docs\n\nSubway sends each message to the first AI plan, API key or model on a route that can answer.\n\n"
+    (DIST / "docs.md").write_text(title + markdown(docs).replace("](docs.md)", f"]({URL}/docs.md)"))
+    (DIST / "llms.txt").write_text(
+        "# Subway\n\n> Sends each message to the first AI plan, API key or model on a route that can answer.\n\n"
+        f"- [Docs]({URL}/docs.md): everything about Subway in one file, starting with setup\n"
+        "- [Source](https://github.com/eabnelson/subway)\n"
+    )
 
 
 if __name__ == "__main__":

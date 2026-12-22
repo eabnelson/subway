@@ -1,4 +1,4 @@
-![Subway: all your AI plans in one place](site/og.png)
+![Subway: custom routes your agents can share](site/og.png)
 
 # Subway
 
@@ -19,6 +19,8 @@ python3 -m subway
 ```
 
 Subway finds the plans you are signed in to, builds your first route from them and opens the dashboard at `http://127.0.0.1:8070`.
+
+Or have an agent do it: give it [these instructions](site/agent.md).
 
 To send a prompt from the command line:
 

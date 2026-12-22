@@ -7,17 +7,18 @@
 <title>Subway docs</title>
 <meta name="description" content="How Subway works: routes, stops, machines, costs, security, commands and settings.">
 <link rel="icon" href="icon.svg">
+<link rel="alternate" type="text/markdown" title="These docs as Markdown" href="docs.md">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="site.css">
 <script src="brand.js" defer></script>
 <script src="site.js" defer></script>
 </head>
 <body>
-<!-- marks -->
+<div class="map" aria-hidden="true"><svg id="map"></svg></div>
 <main><header>
 <h1><a href="index.html">Subway</a></h1>
 <nav class="lines" aria-label="Site">
-<a href="index.html"><span class="lineBadge" style="background:#ffce00;color:#000" aria-hidden="true">T</span>Try it</a>
+<a href="index.html"><span class="lineBadge" style="background:#ffce00;color:#000" aria-hidden="true">D</span>Demo</a>
 <a href="https://github.com/eabnelson/subway"><span class="lineBadge" style="background:#d72728" aria-hidden="true">G</span>GitHub</a>
 </nav>
 </header>
@@ -25,8 +26,10 @@
 <nav class="contents" aria-label="Contents"><ol>
 <li><a href="#what">What it does</a></li>
 <li><a href="#start">Quick start</a></li>
+<li><a href="#agent-setup">Set up with an agent</a></li>
 <li><a href="#routes">Routes and stops</a></li>
 <li><a href="#unavailable">When a stop is unavailable</a></li>
+<li><a href="#share">Share with your agents</a></li>
 <li><a href="#agents">Conversations</a></li>
 <li><a href="#machines">Machines</a></li>
 <li><a href="#providers">Providers and costs</a></li>
@@ -61,14 +64,22 @@ python3 -m subway</code></pre>
 <p>Open the Everyday route and choose <strong>Run prompt</strong>. Or use the command line:</p>
 <pre><code>echo "Name three uses for a paperclip" | python3 -m subway run everyday</code></pre>
 </section>
+<section id="agent-setup">
+<h2>Set up with an agent</h2>
+<p>Copy these instructions into an agent that can run commands on your computer, such as Claude Code or Codex.</p>
+<div class="lines copyRow"><button type="button" data-copy="agent"><span class="lineBadge" style="background:#ffce00;color:#000" aria-hidden="true">C</span><span role="status">Copy agent instructions</span></button></div>
+<p>If you are the agent, follow them now:</p>
+<!-- agent steps -->
+<p>These docs are also <a href="docs.md">one Markdown file</a>.</p>
+</section>
 <section id="routes">
 <h2>Routes and stops</h2>
 <p>Use the plus button at the top to add a route. Give it a name, then choose a source, a provider and a model for each stop. The first letter of the name becomes its badge. Click the badge to change its color.</p>
-<div class="route" style="--line:#0755b8">
-<div class="flow"><span class="roundel"><svg class="logo claude" aria-hidden="true"><use href="#mark-claude"/></svg></span><span class="grow txt"><strong>Claude Opus</strong><span class="stopMeta">Your Claude plan, on your laptop</span></span></div>
-<div class="flow"><span class="roundel"><svg class="logo openai" aria-hidden="true"><use href="#mark-openai"/></svg></span><span class="grow txt"><strong>GPT 6.3 Astra</strong><span class="stopMeta">Your Codex plan, on your laptop</span></span></div>
-<div class="flow"><span class="roundel"><svg class="logo zo" aria-hidden="true"><use href="#mark-zo"/></svg></span><span class="grow txt"><strong>Claude Opus 5.6</strong><span class="stopMeta">Zo credit, when both plans are at their limits</span></span></div>
-</div>
+<ol class="route" style="--line:#0755b8">
+<li class="flow"><span class="roundel"><svg class="logo claude" aria-hidden="true"><use href="#mark-claude"/></svg></span><span class="grow txt"><strong>Claude Opus</strong><span class="stopMeta">Your Claude plan, on your laptop</span></span></li>
+<li class="flow"><span class="roundel"><svg class="logo openai" aria-hidden="true"><use href="#mark-openai"/></svg></span><span class="grow txt"><strong>GPT 6.3 Astra</strong><span class="stopMeta">Your Codex plan, on your laptop</span></span></li>
+<li class="flow"><span class="roundel"><svg class="logo zo" aria-hidden="true"><use href="#mark-zo"/></svg></span><span class="grow txt"><strong>Claude Opus 5.6</strong><span class="stopMeta">Zo credit, when both plans are at their limits</span></span></li>
+</ol>
 <p>You set the order and Subway keeps to it. It never moves a stop up because it is cheaper, faster or about to reset. When an earlier stop comes back, the next message uses it again.</p>
 <p>There are no spending rules. A route can use every stop on it, so leave paid stops off a route that should only use your plans.</p>
 <h3>Check a route before you use it</h3>
@@ -91,6 +102,13 @@ python3 -m subway</code></pre>
 <p>Limits belong to the account. If two machines are signed in to one account, a limit on one counts for both. A limit Subway cannot read never rules a stop out.</p>
 <p>If no stop is available, Subway asks the ones that looked offline once more. Then it tells you why each one failed.</p>
 <p>A stop that goes quiet may still finish its answer unseen, so moving on can use some of both plans.</p>
+</section>
+<section id="share">
+<h2>Share a route with your agents</h2>
+<p>Any agent that can run commands on the same computer can use your routes. It sends text in and gets JSON back:</p>
+<pre><code>echo "Review this plan: …" | python3 -m subway run everyday</code></pre>
+<p>The reply has <code>text</code>, the <code>stop</code> that answered and the stops that were <code>skipped</code>. Each run is one question and one answer, with no tools.</p>
+<p>Add the <a href="https://github.com/eabnelson/subway/blob/main/skills/subway/SKILL.md">Subway skill</a> to an agent so it can check limits and change routes for you. For whole conversations with tools, use a Zo Agent.</p>
 </section>
 <section id="agents">
 <h2>Conversations</h2>
@@ -220,5 +238,7 @@ python3 -m subway</code></pre>
 </article>
 </div>
 </main>
+<template id="agent"><!-- agent --></template>
+<!-- marks -->
 </body>
 </html>
