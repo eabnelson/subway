@@ -1,4 +1,4 @@
-"""Decides which stop answers each message, and keeps track of the ones that are out."""
+"""Decides which stop answers each message, and keeps track of the ones that are unavailable."""
 
 import concurrent.futures
 import datetime as dt
@@ -745,7 +745,7 @@ def dispatch(s, key, prompt, revision=None, stopped=lambda: False, run=None):
         return answer
     whys = {json.dumps(x["stop"], sort_keys=True): x["reason"] for x in skipped}
     raise RouterError(
-        "Every stop is out. "
+        "No stop is available. "
         + "; ".join(
             f"{r['provider']} {r['model'] or ''}".strip()
             + ": "

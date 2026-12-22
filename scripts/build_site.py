@@ -28,7 +28,7 @@ def build():
     shutil.copytree(APP / "devices", DIST / "devices")
     for source in (
         *(APP / name for name in ("app.css", "app.js", "brand.js", "icon.svg")),
-        *(SITE / name for name in ("site.css", "demo.css", "site.js", "ride.js", "sample.js", "og.png")),
+        *(SITE / name for name in ("site.css", "demo.css", "site.js", "chat.js", "sample.js", "og.png")),
     ):
         shutil.copy(source, DIST)
     marks = (APP / "marks.html").read_text()

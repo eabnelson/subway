@@ -505,7 +505,7 @@ function edit(fresh){
  idx=fresh?-1:active;
  const head='<div class="routeHead">'+colorButton(draft.name,draft.color)+'<input type="text" maxlength="40" autocomplete="off" placeholder="Route name" aria-label="Route name" id="pname" value="'+esc(draft.name)+'"></div>';
  const actions=button('close','Cancel','btn')+button('save',fresh?'Create route':'Save changes','primary');
- const stops='<small class="fine">Every message starts at the top and moves down when a stop is out.</small><div class="route" id="routes" style="--line:'+lineColors[draft.color]+'"></div><div class="warn" role="alert" id="error"></div>';
+ const stops='<small class="fine">Every message starts at the top and moves down when a stop is unavailable.</small><div class="route" id="routes" style="--line:'+lineColors[draft.color]+'"></div><div class="warn" role="alert" id="error"></div>';
  panel('',fresh?head+'<div id="draftStops"></div><div class="detail routeCard"><div class="banner"><span class="grow">New route</span>'+button('copy:route',ic('copy')+'Copy prompt','btn')+actions+'</div>'+stops+'</div>':'<div class="banner">'+head+actions+'</div>'+stops);
  $('pname').addEventListener('input',e=>{
   $('draftColor').querySelector('.lineBadge').textContent=initial(e.target.value)

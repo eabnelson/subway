@@ -7,38 +7,38 @@ const stops=[
  {mark:'openai',model:'GPT 6.3 Astra',by:'OpenAI API',on:'Zo Cloud',place:'cloud',name:'OpenAI API',needs:['key']},
  {mark:'claude',via:'zo',model:'Claude Opus 5.6',by:'Zo',on:'Zo Cloud',place:'cloud',name:'Claude Opus 5.6 on Zo',needs:['zo']}
 ];
-const changes=[
- {id:'macbook',name:'The macbook goes to sleep',why:'Offline'},
- {id:'claude',name:'The Claude plan hits its limit',why:'At limit'},
- {id:'key',name:'The OpenAI key hits its limit',why:'At limit'},
- {id:'zo',name:'Zo credit runs out',why:'Out of credit'}
+const switches=[
+ {id:'macbook',name:'Macbook',why:'Offline'},
+ {id:'claude',name:'Claude plan',why:'At limit'},
+ {id:'key',name:'OpenAI key',why:'At limit'},
+ {id:'zo',name:'Zo credit',why:'Out of credit'}
 ];
 const script=[
- ['The checkout test fails every night at midnight. Any ideas?','It compares today’s date in two time zones, so it breaks when they disagree. Freeze the clock in the test and check the UTC date. Want the change?'],
- ['Yes, but keep it small.','Two lines, both in the test: freeze the clock at 23:59 UTC, and compare against the UTC date. The checkout code stays as it is.'],
- ['Which test was that again?','The checkout test that fails at midnight. The fix is still the frozen clock and the UTC date.'],
- ['Write the commit message.','“Freeze the clock in the midnight checkout test.”']
+ ['Why does the checkout test fail at midnight?','It compares dates in two time zones.'],
+ ['Can you fix it?','Done. It now compares both in UTC.'],
+ ['Which test was that?','The checkout test that failed at midnight.'],
+ ['Write the commit message.','Compare checkout test dates in UTC']
 ];
 const wait=ms=>new Promise(done=>setTimeout(done,ms));
 const at=id=>document.getElementById(id),log=at('log'),send=at('send'),next=at('next');
-const out=new Set();
-let turn=0,last=null,riding=null;
+const off=new Set();
+let turn=0,last=null,answering=null;
 
-const why=stop=>changes.find(change=>stop.needs.includes(change.id)&&out.has(change.id))?.why||'';
+const why=stop=>switches.find(item=>stop.needs.includes(item.id)&&off.has(item.id))?.why||'';
 const firstReady=()=>stops.find(stop=>!why(stop));
 
 function drawStops(){
- const selected=riding||firstReady();
+ const selected=answering||firstReady();
  at('stops').querySelectorAll('.flow').forEach((row,i)=>{
   const reason=why(stops[i]);
   row.classList.toggle('out',!!reason);
   row.lastElementChild.outerHTML=stopStatus(reason,stops[i]===selected)
  })
 }
-function moveTrain(stop){
- const row=at('stops').querySelectorAll('.flow')[stops.indexOf(stop)],train=at('train');
- train.classList.add('on');
- train.style.transform='translateY('+(row.offsetTop+row.offsetHeight/2-21)+'px)'
+function markCurrent(stop){
+ const row=at('stops').querySelectorAll('.flow')[stops.indexOf(stop)],ring=at('current');
+ ring.classList.add('on');
+ ring.style.transform='translateY('+(row.offsetTop+row.offsetHeight/2-21)+'px)'
 }
 function say(kind,html){
  const line=document.createElement('div');
@@ -49,55 +49,55 @@ function say(kind,html){
 const byline=stop=>'<span class="by">'+roundel(stop.mark,stop.model)+esc(stop.model+' · '+stop.name.replace(/^.* on Zo$/,'Zo'))+'</span>';
 function ready(){
  const over=turn===script.length;
- next.textContent=over?'End of the line.':script[turn][0];
- send.textContent=over?'Ride again':'Send';
+ next.textContent=over?'':script[turn][0];
+ send.textContent=over?'Start over':'Send';
  send.disabled=false
 }
 // The chat opens with one answer already in.
-function board(){
+function restart(){
  log.replaceChildren();turn=1;last=stops[0];
  say('said',esc(script[0][0]));
  say('reply',byline(last)+'<div>'+esc(script[0][1])+'</div>');
- moveTrain(last);ready()
+ markCurrent(last);ready()
 }
-async function ride(){
+async function reply(){
  send.disabled=true;
- if(turn===script.length){board();return}
+ if(turn===script.length){restart();return}
  const [question,answer]=script[turn];
  say('said',esc(question));next.textContent='';
  for(;;){
   const stop=firstReady();
   if(!stop){
-   say('moved','Every stop is out. '+stops.map(s=>esc(s.name)+': '+why(s).toLowerCase()).join('; ')+'. Put one back in service and send it again.');
+   say('moved','Nothing is available. Turn something back on.');
    break
   }
-  riding=stop;drawStops();
-  if(last&&last!==stop)say('moved',(why(last)?esc(last.name)+': '+why(last).toLowerCase()+'. ':'')+'Continuing with '+esc(stop.name)+'.');
-  last=stop;moveTrain(stop);
-  const reply=say('reply',byline(stop)+'<span class="working">Working</span>');
-  // Taking the stop out partway sends the message on to the next one.
+  answering=stop;drawStops();
+  if(last&&last!==stop)say('moved','Switched to '+esc(stop.name));
+  last=stop;markCurrent(stop);
+  const line=say('reply',byline(stop)+'<span class="working">Working</span>');
+  // Turning the stop off partway sends the message on to the next one.
   for(let i=0;i<18&&!why(stop);i++)await wait(100);
-  if(why(stop)){reply.remove();continue}
-  reply.lastElementChild.outerHTML='<div>'+esc(answer)+'</div>';
+  if(why(stop)){line.remove();continue}
+  line.lastElementChild.outerHTML='<div>'+esc(answer)+'</div>';
   log.scrollTop=log.scrollHeight;turn++;
   break
  }
- riding=null;drawStops();ready()
+ answering=null;drawStops();ready()
 }
 at('stops').innerHTML=stops.map(stop=>
  '<div class="flow">'+roundel(stop.mark,stop.model)+'<span class="grow txt"><strong>'+stop.model+'</strong><span class="stopMeta"><span>'+roundel(stop.via||stop.mark,'')+stop.by+'</span><span>'+device(stop.place)+stop.on+'</span></span></span><span></span></div>').join('');
-at('changes').innerHTML=changes.map(change=>
- '<button type="button" role="switch" aria-checked="false" data-change="'+change.id+'">'+change.name+'<span class="toggle"></span></button>').join('');
-at('changes').addEventListener('click',e=>{
- const button=e.target.closest('[data-change]');
+at('switches').innerHTML=switches.map(item=>
+ '<button type="button" role="switch" aria-checked="true" data-switch="'+item.id+'">'+item.name+'<span class="toggle"></span></button>').join('');
+at('switches').addEventListener('click',e=>{
+ const button=e.target.closest('[data-switch]');
  if(!button)return;
- const id=button.dataset.change;
- out.has(id)?out.delete(id):out.add(id);
- button.setAttribute('aria-checked',out.has(id));
+ const id=button.dataset.switch;
+ off.has(id)?off.delete(id):off.add(id);
+ button.setAttribute('aria-checked',!off.has(id));
  drawStops()
 });
-send.addEventListener('click',ride);
-drawStops();board();
+send.addEventListener('click',reply);
+drawStops();restart();
 
 // The dashboard below reports its height and each task as it is finished.
 const frame=at('demo');

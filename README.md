@@ -1,4 +1,4 @@
-![Subway: every AI plan you pay for, on one line](site/og.png)
+![Subway: all your AI plans in one place](site/og.png)
 
 # Subway
 
@@ -42,7 +42,7 @@ python3 scripts/build_site.py --serve
 | Single text prompts | Yes | Yes |
 | API keys and Zo models | With a Zo workspace | Yes |
 | Plans on your other computers | No | Yes |
-| Chats with tools that carry on from stop to stop | No | With a Zo Agent backend |
+| Conversations with tools that continue from stop to stop | No | With a Zo Agent backend |
 
 [Set it up on Zo](deploy/zo/README.md).
 

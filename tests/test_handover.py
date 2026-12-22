@@ -81,7 +81,7 @@ class HandoverTest(unittest.TestCase):
             except h.StopLost as e:
                 lost.append(str(e))
         trip.note("This request ended without a reply.")
-        raise h.StopLost("Every stop is out.")
+        raise h.StopLost("No stop is available.")
 
     REPLY = dict(action="reply", tool="", arguments="", text="finished")
     MAKE = dict(action="tool", tool="make", arguments='{"title":"two"}', text="")

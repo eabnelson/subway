@@ -90,7 +90,7 @@ const operations={
   await pause(1400);
   const {stops}=current(data).doc,reasons=stops.map(reason),at=reasons.indexOf('');
   const label=stop=>stop.model.split('/').pop()+(stop.machine?' on '+stop.machine:'');
-  if(at<0)throw Error('Every stop is out. '+stops.map((s,i)=>label(s)+': '+reasons[i].toLowerCase()).join('; ')+'.');
+  if(at<0)throw Error('No stop is available. '+stops.map((s,i)=>label(s)+': '+reasons[i].toLowerCase()).join('; ')+'.');
   const skipped=stops.slice(0,at).map((s,i)=>label(s)+' ('+reasons[i].toLowerCase()+')');
   done('run');
   return {stop:stops[at],skipped:[],text:'This is a sample reply. No model was called.\n\n'+

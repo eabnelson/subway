@@ -209,7 +209,7 @@ class RoutingTests(unittest.TestCase):
     def test_recovery_and_last_resort(self, mac):
         self.stops(self.mac)
         mac.side_effect = TimeoutError
-        with self.assertRaisesRegex(router.RouterError, "Every stop is out.*offline"):
+        with self.assertRaisesRegex(router.RouterError, "No stop is available.*offline"):
             self.run_turn()
         mac.assert_called_once()
         # With nothing else left, a cooling stop gets another chance and recovers.
@@ -469,7 +469,7 @@ class RoutingTests(unittest.TestCase):
             patch("subway.acp.board", side_effect=lambda r, s: FakeStop(error="gone")),
         ):
             events = self.say(c, "Still there?")
-        self.assertIn("Every stop is out", events[-1]["error"]["message"])
+        self.assertIn("No stop is available", events[-1]["error"]["message"])
         kinds = [(e["kind"], e["body"]) for e in self.record.events("a")]
         self.assertEqual(kinds[0], ("user", "Still there?"))
         self.assertEqual(kinds[1][0], "note")

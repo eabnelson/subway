@@ -37,7 +37,7 @@ def parser():
 
     commands.add_parser("status", help="print every plan, key, machine and route as JSON")
     show = commands.add_parser("show", help="print one route and what each stop would do")
-    run = commands.add_parser("run", help="send the text on standard input down a route")
+    run = commands.add_parser("run", help="send the text on standard input to a route")
     save = commands.add_parser("save", help="add or change a route from JSON on standard input")
     for sub in (show, run, save):
         sub.add_argument("route")

@@ -26,8 +26,8 @@
 <li><a href="#what">What it does</a></li>
 <li><a href="#start">Quick start</a></li>
 <li><a href="#routes">Routes and stops</a></li>
-<li><a href="#out">When a stop is out</a></li>
-<li><a href="#agents">Chats that carry on</a></li>
+<li><a href="#unavailable">When a stop is unavailable</a></li>
+<li><a href="#agents">Conversations</a></li>
 <li><a href="#machines">Machines</a></li>
 <li><a href="#providers">Providers and costs</a></li>
 <li><a href="#zo">Set up on Zo</a></li>
@@ -47,7 +47,7 @@
 <li>an API key saved in a Zo workspace</li>
 <li>a model that Zo provides, paid for with Zo credit</li>
 </ul>
-<p>Subway works on your own computer with only the first kind. Connecting a <a href="https://www.zo.computer">Zo</a> workspace adds the other two, more machines, and chats that carry on from one stop to the next.</p>
+<p>Subway works on your own computer with only the first kind. Connecting a <a href="https://www.zo.computer">Zo</a> workspace adds the other two, more machines, and conversations that continue from one stop to the next.</p>
 </section>
 <section id="start">
 <h2>Quick start</h2>
@@ -67,15 +67,15 @@ python3 -m subway</code></pre>
 <div class="route" style="--line:#0755b8">
 <div class="flow"><span class="roundel"><svg class="logo claude" aria-hidden="true"><use href="#mark-claude"/></svg></span><span class="grow txt"><strong>Claude Opus</strong><span class="stopMeta">Your Claude plan, on your laptop</span></span></div>
 <div class="flow"><span class="roundel"><svg class="logo openai" aria-hidden="true"><use href="#mark-openai"/></svg></span><span class="grow txt"><strong>GPT 6.3 Astra</strong><span class="stopMeta">Your Codex plan, on your laptop</span></span></div>
-<div class="flow"><span class="roundel"><svg class="logo zo" aria-hidden="true"><use href="#mark-zo"/></svg></span><span class="grow txt"><strong>Claude Opus 5.6</strong><span class="stopMeta">Zo credit, when both plans are out</span></span></div>
+<div class="flow"><span class="roundel"><svg class="logo zo" aria-hidden="true"><use href="#mark-zo"/></svg></span><span class="grow txt"><strong>Claude Opus 5.6</strong><span class="stopMeta">Zo credit, when both plans are at their limits</span></span></div>
 </div>
 <p>You set the order and Subway keeps to it. It never moves a stop up because it is cheaper, faster or about to reset. When an earlier stop comes back, the next message uses it again.</p>
 <p>There are no spending rules. A route can use every stop on it, so leave paid stops off a route that should only use your plans.</p>
 <h3>Check a route before you use it</h3>
 <p>Open a route to see what each stop would do now. <strong>Preview routing</strong> shows who would answer if your first choice were offline or your plans were at their limits.</p>
 </section>
-<section id="out">
-<h2>When a stop is out</h2>
+<section id="unavailable">
+<h2>When a stop is unavailable</h2>
 <p>Subway checks every stop before it sends a message, and skips the ones that cannot answer.</p>
 <div class="wideTable"><table>
 <thead><tr><th>Status</th><th>What it means</th><th>What to do</th></tr></thead>
@@ -89,17 +89,17 @@ python3 -m subway</code></pre>
 <tr><td>Unavailable</td><td>That machine, key or model is gone from the list.</td><td>Edit the stop and pick another.</td></tr>
 </tbody></table></div>
 <p>Limits belong to the account. If two machines are signed in to one account, a limit on one counts for both. A limit Subway cannot read never rules a stop out.</p>
-<p>If every stop is out, Subway asks the ones that looked offline once more. Then it tells you why each one failed.</p>
+<p>If no stop is available, Subway asks the ones that looked offline once more. Then it tells you why each one failed.</p>
 <p>A stop that goes quiet may still finish its answer unseen, so moving on can use some of both plans.</p>
 </section>
 <section id="agents">
-<h2>Chats that carry on</h2>
+<h2>Conversations</h2>
 <p>A prompt run from the dashboard or the command line is one question and one answer. For a whole conversation, connect a Zo Agent to Subway and pick the route as its model.</p>
-<p>Subway then keeps the record of the chat: what was said, and every tool call, written down before it is sent. When a stop drops out partway, the next one gets that record and continues. Finished steps are not repeated. If a result was lost, the next stop first checks whether the step happened.</p>
+<p>Subway then keeps the record of the chat: what was said, and every tool call, written down before it is sent. When a stop fails partway, the next one gets that record and continues. Finished steps are not repeated. If a result was lost, the next stop first checks whether the step happened.</p>
 <ul>
 <li>You can change routes in the middle of a chat and keep the conversation.</li>
 <li>Every stop sees the same Zo tools, limited to what you granted the Agent.</li>
-<li>Agent work runs on the managed machine, API keys and Zo models. Connected computers answer text only, so an Agent passes them by.</li>
+<li>Agent work runs on the managed machine, API keys and Zo models. Connected computers answer text only, so an Agent skips them.</li>
 <li>Chats are stored on your managed machine and deleted after 30 days without use.</li>
 </ul>
 <p>Agent backends are not turned on in every Zo workspace yet.</p>
@@ -114,7 +114,7 @@ python3 -m subway</code></pre>
 <tr><td>Connected</td><td>Your own computer, joined to the workspace.</td><td>Using the plans already signed in there.</td></tr>
 </tbody></table></div>
 <p>A connected computer handles one message at a time. Another chat waits up to 30 seconds for it, then moves to its next stop, which may be a paid one.</p>
-<p>Pause a machine to take all its stops out of service. Its sign-ins stay as they are.</p>
+<p>Pause a machine to skip all its stops. Its sign-ins stay as they are.</p>
 </section>
 <section id="providers">
 <h2>Providers and costs</h2>
@@ -159,8 +159,8 @@ python3 -m subway</code></pre>
 <tr><td><code>subway</code></td><td>Opens the dashboard. Add <code>start --port 9000</code> for another port, or <code>start --no-browser</code>.</td></tr>
 <tr><td><code>subway connect</code></td><td>Signs in to your plans. Name one to do just that one, and add <code>--install</code> to install missing apps.</td></tr>
 <tr><td><code>subway status</code></td><td>Prints every plan, key, machine and route as JSON.</td></tr>
-<tr><td><code>subway show ROUTE</code></td><td>Prints one route and why any stop is out.</td></tr>
-<tr><td><code>subway run ROUTE</code></td><td>Sends the text on standard input down a route.</td></tr>
+<tr><td><code>subway show ROUTE</code></td><td>Prints one route and why any stop is unavailable.</td></tr>
+<tr><td><code>subway run ROUTE</code></td><td>Sends the text on standard input to a route.</td></tr>
 <tr><td><code>subway save ROUTE</code></td><td>Adds a route from JSON on standard input. Add <code>--revision N</code> to change one.</td></tr>
 <tr><td><code>subway request</code></td><td>Sends one dashboard request, such as pausing a machine.</td></tr>
 </tbody></table></div>
