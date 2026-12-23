@@ -7,7 +7,7 @@ Read the docs first: https://get-subway-mycloud.zo.site/docs.txt
 3. If a plan I want is missing, ask me to run `python3 -m subway connect` in my own terminal. It opens that app's sign-in.
 4. Show me what you found and ask which order I want. Write that order as a route in `everyday.json`, using the route format in the docs, and run `python3 -m subway save everyday < everyday.json`.
 5. Run `python3 -m subway show everyday`. An empty entry in `reasons` means that stop is ready.
-6. Start the dashboard in the background with `python3 -m subway start --no-browser`, and give me the address it prints.
+6. Start the dashboard in the background with `python3 -m subway start --no-browser`, and give me the two addresses it prints: the dashboard, and the one my agents can use as a model.
 
 Rules:
 - Keep the order I choose.

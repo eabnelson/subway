@@ -4,7 +4,6 @@ Subway asks the installed Codex, Claude Code and Antigravity apps who is signed 
 what is left and which models they offer. It never opens their credential files.
 """
 
-import argparse
 import concurrent.futures
 import datetime as dt
 import hashlib

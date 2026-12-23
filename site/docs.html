@@ -32,7 +32,6 @@
 <li><a href="#routes">Routes and stops</a></li>
 <li><a href="#unavailable">When a stop is unavailable</a></li>
 <li><a href="#share">Share with your agents</a></li>
-<li><a href="#agents">Conversations</a></li>
 <li><a href="#machines">Machines</a></li>
 <li><a href="#providers">Providers and costs</a></li>
 <li><a href="#zo">Set up on Zo</a></li>
@@ -52,7 +51,7 @@
 <li><strong>Ask:</strong> You send your agent a message, as usual.</li>
 <li><strong>Check:</strong> The agent calls its route. Subway checks the stops in your order and skips any that are offline or at a limit.</li>
 <li><strong>Answer:</strong> The first stop that is ready runs the model for the agent.</li>
-<li><strong>Carry on:</strong> If a stop runs out partway, the next one takes over. A Zo Agent picks up after the last finished step.</li>
+<li><strong>Carry on:</strong> If a stop runs out partway, the next one takes over after the last finished step.</li>
 <li><strong>Reply:</strong> Your agent answers you. The next message starts at the top of the route again.</li>
 <li><strong>Change:</strong> Change the stops or their models, or give the agent another route. The agent stays the same.</li>
 </ol>
@@ -63,7 +62,7 @@
 <li>an API key saved in a Zo workspace</li>
 <li>a model that Zo provides, paid for with Zo credit</li>
 </ul>
-<p>Subway works on your own computer with only the first kind. Connecting a <a href="https://www.zo.computer">Zo</a> workspace adds the other two, more machines, and conversations that continue from one stop to the next.</p>
+<p>Subway works on your own computer with only the first kind. Connecting a <a href="https://www.zo.computer">Zo</a> workspace adds the other two, more machines, and routes for your Zo Agents.</p>
 </section>
 <section id="start">
 <h2>Quick start</h2>
@@ -119,22 +118,27 @@ python3 -m subway</code></pre>
 </section>
 <section id="share">
 <h2>Share a route with your agents</h2>
-<p>Any agent that can run commands on the same computer can use your routes. It sends text in and gets JSON back:</p>
-<pre><code>echo "Review this plan: …" | python3 -m subway run everyday</code></pre>
-<p>The reply has <code>text</code>, the <code>stop</code> that answered and the stops that were <code>skipped</code>. Each run is one question and one answer, with no tools.</p>
-<p>Add the <a href="https://github.com/eabnelson/subway/blob/main/skills/subway/SKILL.md">Subway skill</a> to an agent so it can check limits and change routes for you. For whole conversations with tools, use a Zo Agent.</p>
-</section>
-<section id="agents">
-<h2>Conversations</h2>
-<p>A prompt run from the dashboard or the command line is one question and one answer. For a whole conversation, connect a Zo Agent to Subway and pick the route as its model.</p>
-<p>Subway then keeps the record of the chat: what was said, and every tool call, written down before it is sent. When a stop fails partway, the next one gets that record and continues. Finished steps are not repeated. If a result was lost, the next stop first checks whether the step happened.</p>
+<p>A route works as a model in any agent that accepts an OpenAI-compatible one. The agent stays as it is, with its own tools and conversation. Only the model behind it changes.</p>
+<h3 id="agents">Use a route as the model</h3>
+<div class="wideTable"><table>
+<thead><tr><th>Where the agent runs</th><th>What to set</th></tr></thead>
+<tbody>
+<tr><td>On your computer</td><td>Base URL <code>http://127.0.0.1:8074/v1</code>, with the route’s ID as the model. No key is needed. If the agent insists on one, enter anything. Subway must be running.</td></tr>
+<tr><td>In Zo</td><td>Pick the route from Subway’s model backend, or set <code>backend:&lt;model backend ID&gt;/&lt;route ID&gt;</code>. The <a href="https://github.com/eabnelson/subway/blob/main/deploy/zo/README.md">Zo setup guide</a> shows how to add it.</td></tr>
+</tbody></table></div>
+<p>A route’s ID is its short name, such as <code>everyday</code>. <code>subway status</code> lists them.</p>
 <ul>
-<li>You can change routes in the middle of a chat and keep the conversation.</li>
-<li>Every stop sees the same Zo tools, limited to what you granted the Agent.</li>
-<li>Agent work runs on the managed machine, API keys and Zo models. Connected computers answer text only, so an Agent skips them.</li>
-<li>Chats are stored on your managed machine and deleted after 30 days without use.</li>
+<li>Each request holds the whole conversation, so any stop can continue it. Finished tool calls are not repeated.</li>
+<li>The agent runs every tool itself, with the access it already has. The stops only choose which to use.</li>
+<li>You can change the route, or give the agent another one, in the middle of a conversation.</li>
+<li>On Zo, connected computers answer text only, so an agent with tools skips them.</li>
+<li>Subway does not store the conversation. Each plan’s app keeps its own copy, which Subway deletes after 30 days without use.</li>
 </ul>
-<p>Agent backends are not turned on in every Zo workspace yet.</p>
+<h3>Ask one question</h3>
+<p>Any agent that can run commands on the same computer can also send text in and get JSON back:</p>
+<pre><code>echo "Review this plan: …" | python3 -m subway run everyday</code></pre>
+<p>The reply has <code>text</code>, the <code>stop</code> that answered and the stops that were <code>skipped</code>. Each run is one question and one answer, with no tools, the same as <strong>Run prompt</strong> on the dashboard.</p>
+<p>Add the <a href="https://github.com/eabnelson/subway/blob/main/skills/subway/SKILL.md">Subway skill</a> to an agent so it can check limits and change routes for you.</p>
 </section>
 <section id="machines">
 <h2>Machines</h2>
@@ -166,7 +170,7 @@ python3 -m subway</code></pre>
 <li>Create a service account for Subway with only the access your routes need.</li>
 <li>Add a Website that points to the dashboard, and fill in the settings file.</li>
 <li>Run <code>subway-login</code> on the machine to sign in to your plans.</li>
-<li>If you want, add an Agent backend and connect your other computers.</li>
+<li>If you want, add a model backend so your Zo Agents can use the routes, and connect your other computers.</li>
 </ol>
 </section>
 <section id="security">
@@ -176,6 +180,7 @@ python3 -m subway</code></pre>
 <li><strong>The local dashboard is only for this computer.</strong> It listens on <code>127.0.0.1</code> and refuses requests from other websites.</li>
 <li><strong>The hosted dashboard is only for its owner.</strong> Zo signs the visitor in, and Subway checks that it is you.</li>
 <li><strong>Prompts run without tools.</strong> A prompt sent from the dashboard or command line cannot read your files, run commands or reach your MCP servers. Subway turns those off in each app.</li>
+<li><strong>An agent’s stop gets only that agent’s tools.</strong> The agent runs them. The address for local agents refuses web pages and other computers.</li>
 <li><strong>Two users on the managed machine.</strong> The web service cannot read the plans’ sign-ins. It can only start two fixed commands as the user who can.</li>
 <li><strong>Jobs for connected computers are used once.</strong> Each expires within a minute and is accepted only by the computer it names. Prompts never appear in a command.</li>
 </ul>
@@ -188,7 +193,7 @@ python3 -m subway</code></pre>
 <div class="wideTable"><table>
 <thead><tr><th>Command</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td><code>subway</code></td><td>Opens the dashboard. Add <code>start --port 9000</code> for another port, or <code>start --no-browser</code>.</td></tr>
+<tr><td><code>subway</code></td><td>Opens the dashboard. Add <code>start --port 9000</code> for another port, <code>start --models-port 9001</code> to move the address agents use, or <code>start --no-browser</code>.</td></tr>
 <tr><td><code>subway connect</code></td><td>Signs in to your plans. Name one to do just that one, and add <code>--install</code> to install missing apps.</td></tr>
 <tr><td><code>subway status</code></td><td>Prints every plan, key, machine and route as JSON.</td></tr>
 <tr><td><code>subway show ROUTE</code></td><td>Prints one route and why any stop is unavailable.</td></tr>
@@ -236,6 +241,7 @@ python3 -m subway</code></pre>
 <tr><td><code>owner</code></td><td>Hosted only. The ID of the one Zo user who may open the dashboard.</td></tr>
 <tr><td><code>machines</code></td><td>Hosted only. Connected computers, each with a <code>name</code>, <code>id</code> and <code>command</code>.</td></tr>
 <tr><td><code>machine</code></td><td>Connected computers only. The ID of the machine that runs Subway.</td></tr>
+<tr><td><code>modelBackend</code></td><td>Hosted only. The ID of the Zo model backend that offers your routes to Agents. Zo then hears about new and deleted routes.</td></tr>
 <tr><td><code>skill</code></td><td>The Zo Knowledge file that holds the Subway skill. Copied prompts then point to it.</td></tr>
 </tbody></table></div>
 <p>Routes are stored in <code>~/.subway</code>. Set <code>SUBWAY_DATA</code> to use another folder, or <code>SUBWAY_CONFIG</code> to use another settings file.</p>
@@ -244,8 +250,9 @@ python3 -m subway</code></pre>
 <h2>Known limits</h2>
 <ul>
 <li>Subway handles text. Images and files are not passed along.</li>
-<li>One prompt can be up to 64,000 characters, including the conversation so far.</li>
-<li>A plan has 95 seconds to answer a prompt from the dashboard. An Agent’s app is stopped after 10 minutes without an answer or a tool call.</li>
+<li>A prompt from the dashboard or command line can be up to 64,000 characters.</li>
+<li>Agents are told a route holds 128,000 tokens, so every stop can keep up. A smaller model on the route may still refuse a long conversation, and the next stop is tried.</li>
+<li>A plan has 95 seconds to answer a prompt from the dashboard. For an agent, it is stopped after 10 minutes without an answer or a tool call.</li>
 <li>Subway reads limits through each app’s own commands. If an app changes how it reports them, the reading shows as unknown until Subway catches up.</li>
 <li>It runs on macOS and Linux. Windows is untested.</li>
 </ul>

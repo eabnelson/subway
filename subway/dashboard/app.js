@@ -253,7 +253,7 @@ function subscriptions(){
 }
 
 function profileDetails(p){
- return '<div class="detail"><div class="banner"><span class="grow">'+(workspace?'Zo Agent · Subway / '+esc(p.name):'subway run '+esc(p.id))+'</span>'+button('runForm','Run prompt','btn')+button('edit',ic('edit')+'Edit','btn')+'</div><div id="profileEdit"></div><div id="previewRoutes"><small class="fine">Every message starts at the top. If a stop is offline, at its limit or not responding, the chat continues on the next one.</small>'+routeList(p)+'</div></div>'
+ return '<div class="detail"><div class="banner"><span class="grow">'+(workspace?'Zo Agent · Subway / '+esc(p.id):'subway run '+esc(p.id))+'</span>'+button('runForm','Run prompt','btn')+button('edit',ic('edit')+'Edit','btn')+'</div><div id="profileEdit"></div><div id="previewRoutes"><small class="fine">Every message starts at the top. If a stop is offline, at its limit or not responding, the chat continues on the next one.</small>'+routeList(p)+'</div></div>'
 }
 function machineDetails(m,i){
  if(m.inventory){

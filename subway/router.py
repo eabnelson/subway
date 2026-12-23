@@ -9,6 +9,7 @@ import re
 import signal
 import subprocess as sp
 import tempfile
+import threading
 import time
 
 from subway import config, pool, web, zo
@@ -93,7 +94,8 @@ def ask_zo(action, payload=None):
     """One Zo Cloud API call, or None when there is no workspace or no answer."""
     if not config.WORKSPACE:
         return None
-    data = {} if action == "model_backend.get_limits" else {"workspace_id": config.WORKSPACE}
+    one = action in ("model_backend.get_limits", "model_backend.check_liveness")
+    data = {} if one else {"workspace_id": config.WORKSPACE}
     data.update(payload or {})
     if config.HOSTED:
         try:
@@ -260,7 +262,9 @@ def sync_cloud():
     return result
 
 
-MANAGED = ["/usr/bin/sudo", "-n", "-u", "subway", "/opt/subway/bin/subway", "managed"]
+# The managed machine's sign-ins belong to another user, which runs these two for Subway.
+AS_OWNER = ["/usr/bin/sudo", "-n", "-u", "subway", str(config.ROOT / "bin" / "subway")]
+MANAGED = [*AS_OWNER, "managed"]
 
 
 def managed(obj):
@@ -348,8 +352,9 @@ def inventory(machines):
     return result
 
 
-def state(force=False):
-    """Everything the dashboard shows and the router decides on."""
+def state(force=False, stale=0):
+    """Everything the dashboard shows and the router decides on. `stale` accepts readings
+    up to that many seconds old, for a caller that refreshes them on the side."""
     with web.store() as db:
         answer = {"routes": web.saved(db)}
         db.execute("CREATE TABLE IF NOT EXISTS paused(name TEXT PRIMARY KEY)")
@@ -358,9 +363,9 @@ def state(force=False):
     now = time.time()
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as workers:
         scanning = syncing = None
-        if force or now - local.get("checked", 0) > 120:
+        if force or now - local.get("checked", 0) > (stale or 120):
             scanning = workers.submit(scan)
-        if force or now - cloud.get("checked", 0) > 180:
+        if force or now - cloud.get("checked", 0) > (stale or 180):
             syncing = workers.submit(sync_cloud)
         if scanning:
             local = scanning.result()
@@ -689,8 +694,8 @@ def dispatch(s, key, prompt, revision=None, stopped=lambda: False, run=None):
     """Try the route's stops in the owner's order until one answers.
 
     By default a turn is text only, with no tools to run, so sending the same
-    prompt to the next stop repeats no work beyond the unanswered reply. An Agent
-    passes its own `run`, which carries finished work from one stop to the next.
+    prompt to the next stop repeats no work beyond the unanswered reply. An agent's
+    step passes its own `run`, which gives each stop the conversation so far.
     """
     run = run or attempt
     if not isinstance(prompt, str) or not prompt.strip():
@@ -793,4 +798,9 @@ def request(op, data):
             ):
                 raise RouterError("That route name is already in use.")
             web.save(db, data["id"], data["revision"], data["doc"])
+    if config.MODEL_BACKEND and (op == "delete" or op == "save" and not data["revision"]):
+        # Zo keeps its own list of the routes agents can use. Have it read them again, on the
+        # side so the edit does not wait.
+        where = {"model_backend_id": config.MODEL_BACKEND}
+        threading.Thread(target=ask_zo, args=("model_backend.check_liveness", where)).start()
     return state()

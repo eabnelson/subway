@@ -6,7 +6,7 @@ import sys
 import threading
 import webbrowser
 
-from subway import __version__, config, pool, router, web
+from subway import __version__, model, pool, router, web
 
 GUIDE = """\
 With no command, Subway opens its dashboard for this computer.
@@ -28,6 +28,7 @@ def parser():
 
     start = commands.add_parser("start", help="open the dashboard on this computer")
     start.add_argument("--port", type=int, default=8070)
+    start.add_argument("--models-port", type=int, default=model.PORT)
     start.add_argument("--no-browser", action="store_true")
 
     connect = commands.add_parser("connect", help="sign in to your plans on this machine")
@@ -45,16 +46,23 @@ def parser():
     commands.add_parser("request", help="send one dashboard request from standard input")
 
     # Started by Subway or Zo. See the docs on machines.
-    for name in ("worker", "managed", "apps", "acp"):
+    for name in ("worker", "managed", "apps", "model"):
         commands.add_parser(name).add_argument("args", nargs="*")
     return p
 
 
-def start(port=8070, browser=True):
+def start(port=8070, browser=True, models_port=model.PORT):
     url = f"http://127.0.0.1:{port}"
     print("Checking the plans signed in on this computer…", flush=True)
     web.first_route()
     print(f"Subway is running at {url}. Press Control-C to stop.", flush=True)
+    try:
+        models = model.server(models_port)
+    except OSError:
+        print(f"Port {models_port} is taken, so agents cannot use your routes.", flush=True)
+    else:
+        threading.Thread(target=models.serve_forever, daemon=True).start()
+        print(f"Agents can use your routes as models at http://127.0.0.1:{models_port}/v1.", flush=True)
     if browser:
         threading.Timer(0.4, webbrowser.open, [url]).start()
     try:
@@ -85,14 +93,16 @@ def answer(args):
 
 def main():
     args = parser().parse_args()
-    if args.command in ("worker", "managed", "apps", "acp"):
+    if args.command in ("worker", "managed", "apps", "model"):
         from importlib import import_module
 
         sys.argv = [args.command, *args.args]
         return import_module("subway." + args.command).main()
     if args.command in (None, "start"):
         try:
-            return start(*([args.port, not args.no_browser] if args.command else []))
+            if not args.command:
+                return start()
+            return start(args.port, not args.no_browser, args.models_port)
         except OSError as e:
             sys.exit(f"Could not start: {e.strerror}. Try another port with --port.")
     if args.command == "connect":
