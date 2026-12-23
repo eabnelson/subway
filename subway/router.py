@@ -694,8 +694,8 @@ def dispatch(s, key, prompt, revision=None, stopped=lambda: False, run=None):
     """Try the route's stops in the owner's order until one answers.
 
     By default a turn is text only, with no tools to run, so sending the same
-    prompt to the next stop repeats no work beyond the unanswered reply. An Agent
-    passes its own `run`, which carries finished work from one stop to the next.
+    prompt to the next stop repeats no work beyond the unanswered reply. An agent's
+    step passes its own `run`, which gives each stop the conversation so far.
     """
     run = run or attempt
     if not isinstance(prompt, str) or not prompt.strip():

@@ -7,6 +7,8 @@ description: Check AI plan limits, provider balances and machine status in Subwa
 
 Subway sends each message to the first stop on a route that can answer. A **route** is a named, colored, ordered list of **stops**. A stop is a plan on a machine, an API key saved in Zo, or a Zo model.
 
+Any agent that can use an OpenAI-compatible model can use a route as its model: on the user's own computer at `http://127.0.0.1:8074/v1` while Subway runs, with the route's ID as the model. In Zo, pick the route from Subway's model backend.
+
 Run `subway` on the user's own computer, from the repository's `bin` folder if it is not installed. On a managed Zo machine run `subwayctl` instead, with the same arguments.
 
 ## Look

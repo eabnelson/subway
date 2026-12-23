@@ -28,7 +28,7 @@ Tests use stand-ins, so they never call a model or use a plan. They need Python 
 | `subway/router.py` | Decides which stop answers, and remembers which are out |
 | `subway/web.py` | The dashboard's server and saved routes |
 | `subway/dashboard/` | The dashboard. `app.css` and `brand.js` also style the site |
-| `subway/acp.py`, `handover.py`, `apps.py` | Zo Agents, and moving a chat between stops |
+| `subway/model.py`, `apps.py` | Routes as models, so an agent keeps its tools and conversation from stop to stop |
 | `subway/zo.py`, `worker.py`, `managed.py` | Zo's API and other machines |
 | `site/` | The landing page, sample data and docs |
 | `site/ride.js` | The rules behind the front page's example, kept in step with `subway/router.py` |

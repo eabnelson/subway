@@ -22,7 +22,9 @@ Subway finds the plans you are signed in to, builds your first route from them a
 
 Or have an agent do it: give it [these instructions](site/agent.md).
 
-To send a prompt from the command line:
+Any agent on your computer that can use an OpenAI-compatible model can now use your routes. Point it at `http://127.0.0.1:8074/v1` and pick a route's ID as the model. It keeps its own tools and conversation, whichever stop answers.
+
+To send one prompt from the command line:
 
 ```bash
 echo "Name three uses for a paperclip" | python3 -m subway run everyday
@@ -41,10 +43,9 @@ python3 scripts/build_site.py --serve
 | | On your computer | On a managed [Zo](https://www.zo.computer) machine |
 | --- | --- | --- |
 | Codex, Claude and Gemini plans | Yes | Yes |
-| Single text prompts | Yes | Yes |
+| Routes as models for your agents, with their tools | Any OpenAI-compatible agent | Any Zo Agent |
 | API keys and Zo models | With a Zo workspace | Yes |
 | Plans on your other computers | No | Yes |
-| Conversations with tools that continue from stop to stop | No | With a Zo Agent backend |
 
 [Set it up on Zo](deploy/zo/README.md).
 

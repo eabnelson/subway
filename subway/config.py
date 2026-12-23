@@ -19,7 +19,6 @@ FILES = (
 )
 SHAPES = {
     "workspace": r"wsp_[A-Za-z0-9]+",
-    "workspaceName": r"[^\n]{1,80}",
     "title": r"[^\n]{1,40}",
     "zoProfile": r"[A-Za-z0-9._-]{1,80}",
     "origin": r"https://[A-Za-z0-9.-]+",
@@ -80,7 +79,6 @@ except ConfigError as e:
 # The start script on a Zo machine sets this. Everything else runs locally.
 HOSTED = os.environ.get("SUBWAY_HOSTED") == "1"
 WORKSPACE = SETTINGS.get("workspace")
-WORKSPACE_NAME = SETTINGS.get("workspaceName", "your workspace")
 TITLE = SETTINGS.get("title", "Your Cloud" if WORKSPACE else "This computer")
 ZO_PROFILE = SETTINGS.get("zoProfile")
 ORIGIN = SETTINGS.get("origin")
@@ -92,7 +90,7 @@ NAME = SETTINGS.get("name", "subway")
 
 
 def data():
-    """Private storage for routes, readings and chats."""
+    """Private storage for routes and readings."""
     return Path(os.environ.get("SUBWAY_DATA") or Path.home() / ".subway")
 
 

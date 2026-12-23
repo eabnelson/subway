@@ -5,9 +5,9 @@ On your own computer, Subway routes between the plans signed in there. On a mana
 - API keys saved in Zo, and the models Zo offers, as stops
 - plans signed in on the managed machine, so routes work while your laptop sleeps
 - other computers connected to the workspace
-- an Agent backend, so a Zo Agent can use a route and keep its tools when a stop drops out
+- routes as models, so any Zo Agent can use one and keep its tools and conversation when a stop drops out
 
-A managed machine and Zo's own models cost Zo credit. Agent backends are not turned on in every workspace yet. The dashboard, keys and machines work without one.
+A managed machine and Zo's own models cost Zo credit.
 
 ## 1. Create the machine
 
@@ -40,6 +40,7 @@ Grant the service account only what your routes use:
 | --- | --- |
 | Zo's models | `zo.model.list`, `zo.model.generate_text`, `zo.model.get_run` |
 | Each API key | `zo.model_backend.list`, `zo.model_backend.get_limits` and use of that model backend, plus use of its connection's credential |
+| Keeping Zo's list of routes current | `zo.model_backend.check_liveness` on the model backend from step 5 |
 | Spend and balance on the dashboard | `zo.billing.get_credit_balance`, `zo.billing.summarize_usage`, `zo.logs.query_aggregate` |
 
 A missing permission shows up as a missing number or an unavailable stop. It does not break the rest.
@@ -60,17 +61,27 @@ Only the user in `owner` can open the dashboard. Everyone else gets a 403, even 
 
 In the machine's terminal, run `subway-login`. It offers to install any missing app, then starts that app's own sign-in. Name one to do just that one: `subway-login codex`.
 
-## 5. Add an Agent (optional)
+## 5. Use routes in your Agents (optional)
 
-Create an Agent backend on this machine with the agent `custom` and this command, which Zo starts once for each chat:
+Subway serves your routes as models on port `8074`. To offer them to Zo Agents:
 
-```json
-{"program": "/usr/local/bin/subwayctl", "args": ["acp"]}
-```
+1. Create a model backend with this machine as its target, and leave out `models` so Zo reads them from Subway:
 
-Then create an Agent on that backend with the working directory `/home/subway` and a route's ID as its model. Do this before you check the backend. A backend that has been checked accepts only the routes a chat has already reported, and a new route appears in the chat's picker after the next chat starts.
+   ```json
+   {
+     "display_name": "Subway",
+     "target": {"kind": "machine", "machine_id": "res_REPLACE", "port": 8074, "base_path": "/v1"},
+     "protocols": {"text": "openai.chat_completions"}
+   }
+   ```
 
-The Agent reaches only what you grant it. Do not give it access to the Subway machine or service account, or it could change the thing it runs on.
+2. Run `zo.model_backend.check_liveness` on it. Your routes appear in its list of models.
+3. Set any Agent's model to `backend:<model backend ID>/<route ID>`, or pick the route in Zo.
+4. Add `"modelBackend": "<model backend ID>"` to `/etc/subway/config.json` and restart Subway. New and deleted routes then reach Zo's list by themselves.
+
+The Agent stays a normal Zo Agent. Zo keeps its conversation and runs its tools, so you can change its route at any time.
+
+Do not give an Agent that uses a route access to the Subway machine or service account, unless you accept that it could change the thing it runs on.
 
 ## 6. Connect another computer (optional)
 
@@ -98,4 +109,4 @@ Restart Subway. The computer appears under Machines, and its plans can be picked
 
 - `subwayctl status` prints everything Subway knows as JSON. `subwayctl show everyday` prints one route and why any stop is out.
 - To update, pull the repository and run `setup.sh` again.
-- Routes are in `/var/lib/subway/subway.db`. Chats are in `record.db` beside it and are deleted after 30 days without use.
+- Routes are in `/var/lib/subway/subway.db`. `models.log` beside it shows which stop took each step an agent asked for, and never what was said.

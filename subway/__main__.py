@@ -6,7 +6,7 @@ import sys
 import threading
 import webbrowser
 
-from subway import __version__, config, model, pool, router, web
+from subway import __version__, model, pool, router, web
 
 GUIDE = """\
 With no command, Subway opens its dashboard for this computer.
@@ -46,7 +46,7 @@ def parser():
     commands.add_parser("request", help="send one dashboard request from standard input")
 
     # Started by Subway or Zo. See the docs on machines.
-    for name in ("worker", "managed", "apps", "acp", "model"):
+    for name in ("worker", "managed", "apps", "model"):
         commands.add_parser(name).add_argument("args", nargs="*")
     return p
 
@@ -93,7 +93,7 @@ def answer(args):
 
 def main():
     args = parser().parse_args()
-    if args.command in ("worker", "managed", "apps", "acp", "model"):
+    if args.command in ("worker", "managed", "apps", "model"):
         from importlib import import_module
 
         sys.argv = [args.command, *args.args]

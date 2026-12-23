@@ -214,6 +214,17 @@ class ModelTest(unittest.TestCase):
             self.assertEqual(model.loose(text), dict(text=said, calls=[]))
         self.assertIsNone(model.loose('{"text": "", "calls": [{'))
 
+    def test_long_answers_finish_in_the_background(self):
+        calls = [
+            RuntimeError("504 execution_deadline_exceeded"),
+            {"run_id": "mrun_1"},
+            {"status": "running"},
+            {"status": "succeeded", "result": {"text": "Done."}},
+        ]
+        with patch.object(router, "ask_zo", side_effect=calls) as ask, patch("time.sleep"):
+            self.assertEqual(model.ask({"model": "m"}), {"text": "Done."})
+        self.assertEqual(ask.call_args_list[1].args[1]["mode"], "background")
+
     def test_old_readings_do_not_hold_up_or_rule_out_a_step(self):
         self.route(stop("good"))
         old = dict(self.scan(), checked=time.time() - 4000)
