@@ -299,13 +299,13 @@ unshaped = set()
 
 def loose(text):
     """Read a step from a model that was only asked for JSON. It often ends in plain words."""
-    if '"calls"' not in text:
-        return dict(text=text, calls=[])
     try:
         step, _ = json.JSONDecoder().raw_decode(text[text.index("{") :])
-        return dict(text=str(step.get("text") or ""), calls=list(step.get("calls") or []))
+        if step.keys() & {"text", "calls"}:
+            return dict(text=str(step.get("text") or ""), calls=list(step.get("calls") or []))
     except (ValueError, AttributeError, TypeError):
-        return None
+        pass
+    return None if '"calls"' in text else dict(text=text, calls=[])
 
 
 def turns(talk, begun=""):

@@ -206,6 +206,13 @@ class ModelTest(unittest.TestCase):
             self.assertEqual(said["tool_calls"][0]["function"]["name"], "look")
             last = self.step([*talk, said, self.result(said)])
         self.assertEqual(last["content"], "All done.")
+        for text, said in (
+            ('{"text": "Two."}', "Two."),
+            ('It is {"a": 1}.', 'It is {"a": 1}.'),
+            ('```json\n{"text": "Two.", "calls": []}\n```', "Two."),
+        ):
+            self.assertEqual(model.loose(text), dict(text=said, calls=[]))
+        self.assertIsNone(model.loose('{"text": "", "calls": [{'))
 
     def test_old_readings_do_not_hold_up_or_rule_out_a_step(self):
         self.route(stop("good"))
