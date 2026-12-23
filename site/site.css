@@ -142,20 +142,24 @@ main:has(.docs):before{opacity:.6}
 .journey{position:relative;margin:26px 0 30px}
 .system{position:relative}
 .system>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.system>svg path{fill:none;stroke:#0755b8;stroke-width:9.2}
+.system>svg path{fill:none;stroke:var(--line);stroke-width:9.2}
+.system>svg .chat{stroke:#a7a9ac}
+.system .fresh path,.system .changed .rest .line{stroke:var(--next)}
 .system .rest{opacity:.42}
 .system>svg circle{fill:none;stroke:#f5f5f5;stroke-width:3.5;stroke-linecap:round;transform-box:fill-box;transform-origin:center;transform:rotate(-90deg)}
 .system .rings circle{transition:opacity .3s}
 .system .dot{fill:#f5f5f5;stroke:none;filter:drop-shadow(0 0 7px #ffffff90)}
 .system .done{fill:#101113;stroke-width:3}
-.system :is(.sender,.hub,.place){position:absolute;width:0;height:0}
-.system :is(.roundel,img){position:absolute;--size:40px;left:-20px;top:-20px;transition:filter .3s}
-.system .hub img{left:-27px;top:-27px;border-radius:50%;transition:box-shadow .3s}
+.system :is(.person,.hub,.place){position:absolute;width:0;height:0}
+.system .mark>*{position:absolute;--size:40px;left:-20px;top:-20px;transition:filter .3s,box-shadow .3s,transform .25s}
+.system .hub .lineBadge{left:-27px;top:-27px;width:54px;height:54px;font-size:34px}
 .system .hub .label{left:42px}
-.system .busy img{box-shadow:0 0 0 4px #17181b,0 0 0 7.5px #f5f5f5}
+.system .busy .mark>*{border-radius:50%;box-shadow:0 0 0 4px #17181b,0 0 0 7.5px #f5f5f5}
+.system .held{z-index:1}
+.system .held .mark>*{transform:scale(1.15);box-shadow:0 8px 22px #000c}
 .system .glyph{width:62%;height:62%}
 .system .glyph path{fill:none;stroke:#111216;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
-.system .label{position:absolute;left:36px;top:0;transform:translateY(-50%);white-space:nowrap;transition:opacity .3s}
+.system .label{position:absolute;left:36px;top:0;transform:translateY(-50%);white-space:nowrap;transition:opacity .12s}
 .system .label strong{display:block;font-size:17px;font-weight:650;letter-spacing:-.4px;line-height:1.25}
 .system .status{display:block;font-size:13px;line-height:1.3;color:var(--sub)}
 .system .status:not(:empty){margin-top:2px}
@@ -163,9 +167,10 @@ main:has(.docs):before{opacity:.6}
 .system .status svg{width:15px;height:15px}
 .system .out .roundel{filter:grayscale(1) brightness(.6)}
 .system .out .label{opacity:.6}
-.across .system :is(.sender,.hub) .label{left:-20px;top:29px;transform:none}
-.across .system .hub .label{left:0;top:36px;transform:translateX(-50%)}
-.journey.ready ol{display:flex;flex-wrap:wrap;gap:0 16px;position:relative;max-width:none;margin:18px 0 0;padding:0 0 92px;list-style:none}
+.across .system :is(.person,.hub) .label{left:0;top:29px;transform:translateX(-50%);text-align:center}
+.across .system .person:first-of-type .label{left:-20px;transform:none}
+.across .system .hub .label{top:36px}
+.journey.ready ol{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;position:relative;max-width:none;margin:18px 0 0;padding:0 0 92px;list-style:none}
 .journey.ready li{margin:0}
 .journey li button{position:relative;padding:4px 0 9px;border-radius:0;font-size:16px;font-weight:650;letter-spacing:-.4px;color:var(--sub)}
 .journey li button:hover,.journey .now button{color:var(--ink)}
@@ -173,12 +178,10 @@ main:has(.docs):before{opacity:.6}
 .journey .now button{box-shadow:inset 0 -3px #ffffff3d}
 .journey.ready li p{position:absolute;left:0;right:0;bottom:0;height:80px;margin:0;opacity:0;pointer-events:none}
 .journey.ready .now p{opacity:1;transition:opacity .25s;pointer-events:auto}
-.across.ready ol{position:absolute;left:0;bottom:0;width:min(360px,calc(100% - 250px));margin:0;padding-bottom:112px}
-.across.ready li p{height:100px}
-@media(max-width:350px){.journey.ready ol{column-gap:10px;padding-bottom:116px}.journey li button{font-size:14px}.journey.ready li p{height:104px}}
+.across.ready ol{position:absolute;left:0;bottom:0;width:calc(100% - 208px);margin:0;padding-bottom:112px}
+.across.ready li p{height:100px;max-width:360px}
+@media(max-width:380px){.journey.ready ol{column-gap:6px;padding-bottom:116px}.journey li button{font-size:13px}.journey.ready li p{height:104px}}
 .journey .toggle{position:absolute;top:-6px;right:-8px;width:36px;height:36px;border-radius:50%;color:var(--sub)}
-.journey:not(.across) .toggle{top:146px}
-.journey:not(.across) .sender .connection{font-size:0}
 .journey .toggle:hover{color:var(--ink)}
 .journey .toggle svg{width:18px;height:18px;fill:currentColor}
 

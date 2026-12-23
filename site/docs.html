@@ -45,15 +45,16 @@
 <article class="article">
 <section id="what">
 <h2>What it does</h2>
-<p>You may already pay for more than one AI plan, and each has its own limits. Subway puts them in one ordered list, called a <strong>route</strong>. Each entry is a <strong>stop</strong>. Every message goes to the first stop that can answer.</p>
+<p>You may already pay for more than one AI plan, and each has its own limits. Subway puts them in one ordered list, called a <strong>route</strong>. Each entry is a <strong>stop</strong>. Your agent uses the route as its model, and each message goes to the first stop that can answer.</p>
 <div class="journey" id="journey" role="group" aria-label="How a message travels">
 <div class="system" aria-hidden="true"></div>
 <ol>
-<li><strong>Ask:</strong> You or one of your agents sends a message to a route.</li>
-<li><strong>Check:</strong> Subway checks the stops in your order. It skips any that are offline or at a limit.</li>
-<li><strong>Answer:</strong> The first stop that is ready gets the message.</li>
-<li><strong>Carry on:</strong> If a stop runs out partway, the next one takes over. In a chat with a Zo Agent, it picks up after the last finished step.</li>
-<li><strong>Reply:</strong> The answer comes back to where you asked. The next message starts at the top again.</li>
+<li><strong>Ask:</strong> You send your agent a message, as usual.</li>
+<li><strong>Check:</strong> The agent calls its route. Subway checks the stops in your order and skips any that are offline or at a limit.</li>
+<li><strong>Answer:</strong> The first stop that is ready runs the model for the agent.</li>
+<li><strong>Carry on:</strong> If a stop runs out partway, the next one takes over. A Zo Agent picks up after the last finished step.</li>
+<li><strong>Reply:</strong> Your agent answers you. The next message starts at the top of the route again.</li>
+<li><strong>Change:</strong> Change the stops or their models, or give the agent another route. The agent stays the same.</li>
 </ol>
 </div>
 <p>A stop can be:</p>
