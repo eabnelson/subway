@@ -9,6 +9,7 @@ import re
 import signal
 import subprocess as sp
 import tempfile
+import threading
 import time
 
 from subway import config, pool, web, zo
@@ -93,7 +94,8 @@ def ask_zo(action, payload=None):
     """One Zo Cloud API call, or None when there is no workspace or no answer."""
     if not config.WORKSPACE:
         return None
-    data = {} if action == "model_backend.get_limits" else {"workspace_id": config.WORKSPACE}
+    one = action in ("model_backend.get_limits", "model_backend.check_liveness")
+    data = {} if one else {"workspace_id": config.WORKSPACE}
     data.update(payload or {})
     if config.HOSTED:
         try:
@@ -796,4 +798,9 @@ def request(op, data):
             ):
                 raise RouterError("That route name is already in use.")
             web.save(db, data["id"], data["revision"], data["doc"])
+    if config.MODEL_BACKEND and (op == "delete" or op == "save" and not data["revision"]):
+        # Zo keeps its own list of the routes agents can use. Have it read them again, on the
+        # side so the edit does not wait.
+        where = {"model_backend_id": config.MODEL_BACKEND}
+        threading.Thread(target=ask_zo, args=("model_backend.check_liveness", where)).start()
     return state()

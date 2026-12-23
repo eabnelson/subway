@@ -119,6 +119,16 @@ class RoutingTests(unittest.TestCase):
     def run_turn(self, **extra):
         return router.dispatch(self.state, "general", "hello", 1, **extra)
 
+    def test_zo_hears_about_added_and_deleted_routes(self):
+        with patch.object(config, "MODEL_BACKEND", "res_1"), patch.object(
+            router, "state"
+        ), patch.object(router, "ask_zo") as ask:
+            router.request("save", dict(id="general", revision=0, doc=self.doc))
+            router.request("save", dict(id="general", revision=1, doc=self.doc))
+            router.request("delete", dict(id="general", revision=2))
+        call = ("model_backend.check_liveness", {"model_backend_id": "res_1"})
+        self.assertEqual([c.args for c in ask.call_args_list], [call, call])
+
     def test_route_color_edit_is_isolated_and_revision_checked(self):
         with web.store() as db:
             web.save(db, "general", 0, self.doc)
