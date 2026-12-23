@@ -40,7 +40,7 @@ Grant the service account only what your routes use:
 | --- | --- |
 | Zo's models | `zo.model.list`, `zo.model.generate_text`, `zo.model.get_run` |
 | Each API key | `zo.model_backend.list`, `zo.model_backend.get_limits` and use of that model backend, plus use of its connection's credential |
-| Keeping Zo's list of routes current | `zo.model_backend.check_liveness` on the model backend from step 5 |
+| Keeping Zo's list of routes current | `zo.model_backend.check_liveness` on the model backend from step 5, and `zo.machine.publish_port` on the Subway machine, for port `8074` |
 | Spend and balance on the dashboard | `zo.billing.get_credit_balance`, `zo.billing.summarize_usage`, `zo.logs.query_aggregate` |
 
 A missing permission shows up as a missing number or an unavailable stop. It does not break the rest.
