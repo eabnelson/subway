@@ -1,5 +1,5 @@
 const $=s=>document.getElementById(s);
-const paths={copy:'M9 9h11v12H9zM15 6V3H4v12h2',user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',plus:'M5 12h14M12 5v14',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',arrow:'M4 12h16m-6-6 6 6-6 6',up:'M5 15l7-7 7 7',down:'M5 9l7 7 7-7',close:'M6 6l12 12M18 6 6 18',check:'M4 12l5 5L20 6',layers:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',code:'m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18',search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0zM16 16l5 5',server:'M5 3h14q2 0 2 2v4q0 2-2 2H5q-2 0-2-2V5q0-2 2-2zM5 13h14q2 0 2 2v4q0 2-2 2H5q-2 0-2-2v-4q0-2 2-2zM7 7h1m-1 10h1',laptop:'M4 16V6q0-2 2-2h12q2 0 2 2v10M2 17h20l-1 2q-.5 1-2 1H5q-1.5 0-2-1Z',key:'M21 8a6 6 0 0 1-7.5 5.8L11 16H8v3H5v2H2v-5l7.2-7.2A6 6 0 1 1 21 8ZM16 7h.5',bot:'M12 3v4M6 7h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3ZM8.5 12v2m7-2v2M1 13h2m18 0h2',edit:'M4 20l1-5L16 4q1-1 2 0l2 2q1 1 0 2L9 19l-5 1ZM14 6l4 4',pulse:'M2 12h5l3-9 4 18 3-9h5',send:'m3 10 18-7-7 18-3-8-8-3Zm8 3L21 3',ext:'M7 17 18 6M8 6h10v10'};
+const paths={copy:'M9 9h11v12H9zM15 6V3H4v12h2',user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',plus:'M5 12h14M12 5v14',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',arrow:'M4 12h16m-6-6 6 6-6 6',down:'M5 9l7 7 7-7',grip:'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',close:'M6 6l12 12M18 6 6 18',check:'M4 12l5 5L20 6',layers:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',code:'m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18',search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0zM16 16l5 5',server:'M5 3h14q2 0 2 2v4q0 2-2 2H5q-2 0-2-2V5q0-2 2-2zM5 13h14q2 0 2 2v4q0 2-2 2H5q-2 0-2-2v-4q0-2 2-2zM7 7h1m-1 10h1',laptop:'M4 16V6q0-2 2-2h12q2 0 2 2v10M2 17h20l-1 2q-.5 1-2 1H5q-1.5 0-2-1Z',key:'M21 8a6 6 0 0 1-7.5 5.8L11 16H8v3H5v2H2v-5l7.2-7.2A6 6 0 1 1 21 8ZM16 7h.5',bot:'M12 3v4M6 7h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3ZM8.5 12v2m7-2v2M1 13h2m18 0h2',edit:'M4 20l1-5L16 4q1-1 2 0l2 2q1 1 0 2L9 19l-5 1ZM14 6l4 4',pulse:'M2 12h5l3-9 4 18 3-9h5',send:'m3 10 18-7-7 18-3-8-8-3Zm8 3L21 3',ext:'M7 17 18 6M8 6h10v10'};
 const ic=(key,cls='')=>'<svg aria-hidden="true" class="'+cls+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[key]+'"/></svg>';
 const button=(act,label,cls='',extra='')=>'<button type="button" class="'+cls+'" data-do="'+act+'" '+extra+'>'+label+'</button>';
 const iconButton=(act,k,label,disabled=false)=>button(act,ic(k),'icon','aria-label="'+esc(label)+'" title="'+esc(label)+'" '+(disabled?'disabled':''));
@@ -437,7 +437,10 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
  const b=e.target.closest('.picker,.colorPicker');
  if(b&&['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();openPicker(b);return}
- if(busy)return;if(!anchor){if(e.key==='Escape'){if(!$('copyFallback').hidden)$('copyFallback').hidden=true;else park()}return}
+ if(busy)return;if(endDrag){if(e.key==='Escape')endDrag(true);return}
+ const grip=e.target.closest('.grip');
+ if(grip&&['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();const from=Number(grip.id.split('-')[1]);hideMenu();nudgeStop(from,from+(e.key==='ArrowUp'?-1:1));return}
+ if(!anchor){if(e.key==='Escape'){if(!$('copyFallback').hidden)$('copyFallback').hidden=true;else park()}return}
  if(e.key==='Escape'||e.key==='Tab'){if(e.key==='Escape')e.preventDefault();hideMenu(true);return}
  const list=Array.from(popup.children),i=list.indexOf(document.activeElement);
  const grid=anchor.classList.contains('colorPicker');
@@ -512,6 +515,8 @@ function edit(fresh){
  $('pname').addEventListener('input',e=>{
   $('draftColor').querySelector('.lineBadge').textContent=initial(e.target.value)
  });
+ $('routes').addEventListener('pointerdown',startDrag);
+ $('routes').addEventListener('dragstart',e=>e.preventDefault());
  editor();if(fresh)$('pname').focus({preventScroll:true});
  else $('body').insertAdjacentHTML('beforeend',foot(button('delete','Delete route','link')))
 }
@@ -543,8 +548,60 @@ function editor(){
  $('routes').innerHTML=draft.order.map((d,i)=>{
   const fields=['source','provider','model'],at=!d.source?0:!d.provider?1:2;
   const meta=fields.slice(0,at).map(field=>stopPicker(d,i,field)).join('');
-  return '<div class="flow step">'+draftLogo(d)+'<div class="grow"><div class="stopTitle">'+stopPicker(d,i,fields[at])+'</div>'+(meta?'<div class="stopMeta">'+meta+'</div>':'')+'</div><div class="tools">'+iconButton('up:'+i,'up','Move up',!i)+iconButton('down:'+i,'down','Move down',i===count-1)+iconButton('remove:'+i,'close','Remove',count===1)+'</div></div>'
+  return '<div class="flow step">'+draftLogo(d)+'<div class="grow"><div class="stopTitle">'+stopPicker(d,i,fields[at])+'</div>'+(meta?'<div class="stopMeta">'+meta+'</div>':'')+'</div><div class="tools">'+(count>1?gripButton(i)+iconButton('remove:'+i,'close','Remove'):'')+'</div></div>'
  }).join('')+(draft.order.some(d=>!d.source||!d.provider||!d.model&&!d.held)?'':button('backup','<span class="roundel emptyStop">'+ic('plus')+'</span><strong>Add stop</strong>','flow'))
+}
+const gripButton=i=>button('move:'+i,ic('grip'),'icon grip','id="grip-'+i+'" aria-label="Move stop '+(i+1)+'" title="Drag to move" data-label="Move stop '+(i+1)+'" aria-haspopup="listbox" aria-expanded="false"');
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+const stopRows=()=>[...$('routes').querySelectorAll('.step')];
+const slide=(row,by,ms)=>{if(by&&!still.matches)row.animate([{transform:'translateY('+by+'px)'},{transform:'none'}],{duration:ms,easing:'ease-out'})};
+// Move a stop, and let the others slide out of its way. A row being dragged stays under the pointer.
+function moveStop(from,to,dragged){
+ const before=new Map(stopRows().map((row,i)=>[draft.order[i],row.offsetTop]));
+ draft.order.splice(to,0,...draft.order.splice(from,1));
+ if(dragged)stopRows()[to][to>from?'after':'before'](dragged);else editor();
+ stopRows().forEach((row,i)=>{if(row!==dragged)slide(row,before.get(draft.order[i])-row.offsetTop,180)})
+}
+function nudgeStop(from,to){
+ if(to<0||to>=draft.order.length)return;
+ moveStop(from,to);
+ $('grip-'+to).focus({preventScroll:true});
+ $('notice').textContent='Moved to stop '+(to+1)+' of '+draft.order.length
+}
+// A mouse can drag a stop from anywhere on its row. A finger uses the grip, so the page still scrolls.
+let endDrag;
+function startDrag(e){
+ const row=e.target.closest('.step'),list=$('routes');
+ if(!row||busy||endDrag||e.button||draft.order.length<2||e.target.closest('[data-do^=remove]')||e.pointerType==='touch'&&!e.target.closest('.grip'))return;
+ const first=stopRows().indexOf(row),order=[...draft.order];
+ let start=e.pageY,at=first,by=0,moved=false;
+ const drag=e=>{
+  if(e.pointerId!==id||!moved&&Math.abs(e.pageY-start)<5)return;
+  // The list holds the pointer, because a row lets go of it when it moves in the page.
+  if(!moved){moved=true;hideMenu();list.setPointerCapture(id);list.classList.add('sorting');row.classList.add('dragged')}
+  for(let next;by=e.pageY-start,next=stopRows()[at+Math.sign(by)],next&&next!==row&&Math.abs(by)>next.offsetHeight/2;){
+   const top=row.offsetTop,to=at+Math.sign(by);
+   moveStop(at,to,row);at=to;start+=row.offsetTop-top
+  }
+  const rows=stopRows(),end=rows.at(-1);
+  by=Math.max(rows[0].offsetTop-row.offsetTop-8,Math.min(by,end.offsetTop+end.offsetHeight-row.offsetTop-row.offsetHeight+8));
+  row.style.transform='translateY('+by+'px)'
+ };
+ // A finger's hold passes from the grip to the list, which is not letting go.
+ const drop=e=>{if(e.pointerId===id&&(e.type!=='lostpointercapture'||e.target===list))endDrag(e.type!=='pointerup')};
+ const id=e.pointerId,events=[['pointermove',drag],['pointerup',drop],['pointercancel',drop],['lostpointercapture',drop]];
+ for(const [type,does] of events)addEventListener(type,does);
+ endDrag=undo=>{
+  endDrag=null;
+  for(const [type,does] of events)removeEventListener(type,does);
+  if(!moved)return;
+  if(undo){draft.order=order;at=first;by=0}
+  list.classList.remove('sorting');editor();slide(stopRows()[at],by,150);
+  if(at!==first)$('notice').textContent='Moved to stop '+(at+1)+' of '+order.length;
+  // Letting go is not a click on whatever is under the pointer.
+  const swallow=e=>{e.stopPropagation();e.preventDefault()};
+  addEventListener('click',swallow,true);setTimeout(()=>removeEventListener('click',swallow,true))
+ }
 }
 function doIt(s,btn){
  const [op,arg]=s.split(':'),n=Number(arg);
@@ -567,7 +624,7 @@ function doIt(s,btn){
  case 'new':if($('pname')){$('pname').focus();break}if(active>=0){active=-1;render()}start('profileSlot');edit(true);break;
  case 'edit':start('profileEdit');edit(false);break;
  case 'backup':{const i=draft.order.push(blankRoute())-1;editor();const first=$('pick-source-'+i);first.focus({preventScroll:true});first.scrollIntoView({block:'nearest'});openPicker(first);break}
- case 'up':case 'down':{const j=op==='up'?n-1:n+1;[draft.order[n],draft.order[j]]=[draft.order[j],draft.order[n]];editor();break}
+ case 'move':showMenu(btn,[{name:'Move up',value:n-1},{name:'Move down',value:n+1}].filter(x=>draft.order[x.value]),null,item=>nudgeStop(n,item.value));break;
  case 'remove':draft.order.splice(n,1);editor();break;
  case 'delete':
   if(!btn.dataset.sure){btn.dataset.sure=1;btn.textContent='Delete for good?';break}

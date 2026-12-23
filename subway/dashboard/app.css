@@ -309,6 +309,14 @@ button.flow{justify-content:flex-start}
 .step .picker[aria-expanded=true]{box-shadow:none;color:var(--ink)}
 .step .picker .roundel{--size:18px}.step .picker .device{width:21px;height:18px;margin-left:6px}
 .step .chev{width:12px;height:12px}
+.grip{cursor:grab;touch-action:none}.tools .grip svg{stroke-width:2.6}
+@media(hover:hover){.step:not(:only-child){cursor:grab;-webkit-user-select:none;user-select:none}}
+/* While a stop is lifted, the line stays put and the stops move along it. */
+.sorting{position:relative}
+.sorting,.sorting *{cursor:grabbing!important}
+.sorting:before{content:"";position:absolute;left:14px;width:6px;top:30px;bottom:30px;background:var(--line)}
+.sorting .flow:before{opacity:0}
+.sorting .dragged{z-index:4;border-radius:12px;background:#26272b;box-shadow:0 0 0 5px #26272b,0 10px 30px 4px #000a}
 .stopTitle{font-size:15px;font-weight:600;line-height:1.35}
 .stopTitle+.stopMeta{gap:5px 16px}
 .stopMeta{display:flex;flex-wrap:wrap;gap:3px 14px;margin-top:4px;font-size:13px;color:var(--sub)}
