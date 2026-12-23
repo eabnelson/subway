@@ -19,13 +19,20 @@ main>*{position:relative}
 .words{display:flex;flex-direction:column;justify-content:space-between}
 h1{font-size:142px;line-height:.8;letter-spacing:-.065em;margin:6px 0 0 -8px;font-weight:700}
 h2{font-size:56px;line-height:1.02;letter-spacing:-.05em;margin:0 0 -4px;font-weight:700}
-.scene{position:absolute;inset:0;display:grid;grid-template-rows:78px repeat(4,1fr);--line:#0755b8}
+.switches{display:grid;grid-template-columns:repeat(2,204px);gap:14px;margin-top:24px}
+.switches>div{display:grid;grid-template-columns:46px minmax(0,1fr);gap:0 13px;align-items:center;height:82px;padding:0 15px;border-radius:18px;background:#ffffff17}
+.switches .roundel{--size:46px}.switches .device{width:46px;height:40px}
+.switches strong{display:block;font-size:25px;font-weight:700;letter-spacing:-.04em;line-height:1.15}
+.switches .connection{font-size:19px;gap:6px;letter-spacing:-.02em}.switches .connection svg{width:20px;height:20px}
+#pointer{position:absolute;left:0;top:0;width:38px;height:38px;z-index:9;filter:drop-shadow(0 3px 6px #000a)}
+.scene{position:absolute;inset:0;display:grid;grid-template-rows:70px repeat(5,1fr);--line:#0755b8}
 .row{position:relative;display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:20px;align-items:center}
 .row>.lineBadge{width:72px;height:72px;font-size:45px}
-.row>.roundel{--size:58px;justify-self:center;z-index:2}
+.row>.roundel{--size:54px;justify-self:center;z-index:2}
+.lifted{z-index:4}.lifted:before{content:"";position:absolute;inset:1px -14px 1px 2px;border-radius:38px 18px 18px 38px;background:#2b2c31;box-shadow:0 10px 34px #000b;opacity:var(--lift)}.lifted>*{position:relative}
 .name{font-size:52px;letter-spacing:-.05em;font-weight:700;line-height:1}
 .row strong{font-size:28px;letter-spacing:-.035em;font-weight:700;line-height:1.1;white-space:nowrap}
-.about .stopMeta{font-size:20px;gap:0 18px;margin-top:6px;flex-wrap:nowrap;letter-spacing:-.02em}
+.about .stopMeta{font-size:19px;gap:0 18px;margin-top:3px;flex-wrap:nowrap;letter-spacing:-.02em}
 .about .stopMeta .roundel{--size:24px}.about .stopMeta .device{width:30px;height:25px}
 .about .stopMeta>span{gap:8px}
 .named{display:flex;align-items:center;justify-content:space-between}
@@ -49,8 +56,10 @@ h2{font-size:56px;line-height:1.02;letter-spacing:-.05em;margin:0 0 -4px;font-we
 </head>
 <body>
 <svg id="map" aria-hidden="true"></svg>
-<main><div class="words"><h1>Subway</h1><h2 id="line"></h2></div><div id="side"></div></main>
+<main><div class="words"><h1>Subway</h1><div class="switches"></div><h2 id="line"></h2></div><div id="side"></div>
+<svg id="pointer" viewBox="0 0 24 24"><path d="M4 2.5v17l4.6-4.3 2.9 6.6 3.2-1.4-2.9-6.5h6.4z" fill="#fff" stroke="#101113" stroke-width="1.5" stroke-linejoin="round"/></svg></main>
 <script src="brand.js"></script>
+<script src="../../site/ride.js"></script>
 <script src="../../site/card.js"></script>
 </body>
 </html>
