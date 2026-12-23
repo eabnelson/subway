@@ -31,23 +31,22 @@ main:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inheri
 .hero{padding:44px 0 36px;border-bottom:var(--rule) solid #ffffff54}
 .hero h2{font-size:clamp(38px,7.4vw,64px);letter-spacing:-.05em;line-height:1;text-wrap:balance}
 
-/* The example: a route to send messages down, beside switches for what it uses */
+/* The example: switches for what the routes share, above all four routes */
 .tryIt{margin-top:18px;max-width:640px;font-size:18px;line-height:1.4;letter-spacing:-.3px;color:var(--sub)}
-@media(hover:none){.tryIt .mouse{display:none}}
-.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.example{display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"picker picker" "track supply" "outcome supply";grid-template-rows:auto auto 1fr;gap:0 56px;margin-top:30px}
-.routePicker{grid-area:picker;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 20px;min-width:0;margin:0 0 20px;padding:0;border:0}
-.routePicker label{position:relative;display:flex;align-items:center;gap:10px;cursor:pointer}
-.routePicker input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.routePicker strong{font-size:23px;font-weight:700;letter-spacing:-.9px;line-height:1.07}
-.routePicker .lineBadge,.routePicker strong{transition:opacity .2s}
-.routePicker label:not(:has(:checked)):not(:hover)>:not(input){opacity:.5}
-.routePicker label:has(:checked) strong{box-shadow:0 5px 0 -1px var(--ink)}
-.routePicker label:has(:focus-visible){outline:2px solid var(--primary);outline-offset:5px;border-radius:22px 6px 6px 22px}
+.example{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 52px;margin-top:24px}
+.supply{grid-column:1/-1;margin-bottom:14px}
+.card{min-width:0}
+.routeName{position:relative;display:flex;align-items:center;gap:12px;width:fit-content;margin-bottom:8px;cursor:pointer}
+.routeName input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.routeName strong{font-size:32px;font-weight:700;letter-spacing:-1.4px;line-height:1.07}
+.routeName:has(:checked) strong{box-shadow:0 5px 0 -1px var(--ink)}
+.routeName:has(:focus-visible){outline:2px solid var(--primary);outline-offset:5px;border-radius:22px 6px 6px 22px}
+.card:not(.selected) :is(.moves,.primary){display:none}
+.card:not(.selected) .outcome{visibility:hidden}
 
-.track{grid-area:track;position:relative;isolation:isolate}
-.track,.supply,.outcome{transition:opacity .24s}
-.changing :is(.track,.supply,.outcome){opacity:0}
+.track{position:relative;isolation:isolate}
+.track,.outcome{transition:opacity .24s}
+.changing :is(.track,.outcome){opacity:0}
 /* The 34px stops sit centered under the 40px route badge */
 .track .route{padding-left:3px}
 .track ol{list-style:none;margin:0;padding:0}
@@ -80,21 +79,23 @@ main:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inheri
 .roundel.sent{background:var(--line)}
 .roundel.sent svg{width:58%;height:58%;fill:var(--on-line)}
 
-.outcome{grid-area:outcome;min-height:66px;margin:14px 0 0 52px;font-size:15px;line-height:1.45;color:var(--sub)}
+.outcome{min-height:62px;margin:6px 0 0 52px;font-size:14px;line-height:1.45;color:var(--sub)}
 .outcome strong{display:block;font-size:17px;font-weight:650;letter-spacing:-.4px;color:var(--ink)}
 
-.supply{grid-area:supply}
-.supply .between{min-height:62px}
+.supply .between{min-height:44px}
 .supply h3{font-size:17px}
 .supply .link{margin-right:-7px;font-size:14px;font-weight:560}
-.switches{display:grid;gap:8px}
-.switches button{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:11px;height:52px;padding:0 14px 0 10px;border-radius:12px;background:#ffffff14;text-align:left}
+.switches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.switches button{display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 9px;height:54px;padding:0 10px;align-content:center;border-radius:12px;background:#ffffff14;text-align:left}
+.switches .icon{grid-row:1/3}
+.switches .connection{gap:5px;font-size:12px}
+.switches .connection svg{width:14px;height:14px}
 .switches button:hover{background:#ffffff24}
 .switches button>:last-child{display:grid}
-.switches strong{font-size:17px;font-weight:650;letter-spacing:-.4px}
+.switches strong{overflow:hidden;font-size:15px;font-weight:650;line-height:1.2;letter-spacing:-.4px;text-overflow:ellipsis;white-space:nowrap}
 .switches .icon{display:grid;place-items:center;transition:filter .3s,opacity .3s}
 .switches .roundel{--size:28px}
-.switches .device{width:34px;height:29px}
+.switches .device{width:30px;height:26px}
 .switches [aria-checked=false] .icon{filter:grayscale(1) brightness(.6)}
 .switches [aria-checked=false] strong{opacity:.6}
 
@@ -155,10 +156,6 @@ main:has(.docs):before{opacity:.6}
  .hero{padding:28px 0 24px}
  .tryIt{margin-top:14px;font-size:16px}
  .example{margin-top:22px}
- .routePicker{display:grid;grid-template-columns:auto auto;gap:12px 10px;margin-bottom:12px}
- .routePicker label{gap:8px}
- .routePicker .lineBadge{width:32px;height:32px;font-size:20px}
- .routePicker strong{font-size:17px;letter-spacing:-.5px}
  .track .flow{gap:13px}
  .track .flow strong{font-size:16px}
  .track .route{padding-left:0}
@@ -166,15 +163,28 @@ main:has(.docs):before{opacity:.6}
  .outcome{min-height:92px;margin:10px 0 0 47px}
  .article h2{font-size:27px}
 }
-@media(max-width:760px){
- .example{grid-template-columns:minmax(0,1fr);grid-template-areas:"picker" "track" "outcome" "supply";grid-template-rows:none}
+@media(min-width:800px) and (max-width:971px){
+ .example{gap:18px 28px}
+ .track .flow{gap:12px}
+ .track .flow strong{font-size:16px}
+ .moves button{width:24px}
+ .switches button{grid-template-columns:24px minmax(0,1fr);gap:0 7px;padding:0 8px}
+ .switches strong{font-size:12.5px;letter-spacing:-.5px}
+ .switches .roundel{--size:24px}
+ .switches .device{width:24px;height:21px}
+}
+/* A small screen has room for one route, so the names become a way to choose it */
+@media(max-width:799px){
+ .example{grid-template-columns:auto auto;gap:12px 10px;margin-top:20px}
+ .card{display:contents}
+ .routeName{gap:8px;margin:0}
+ .routeName .lineBadge{width:32px;height:32px;font-size:20px}
+ .routeName strong{font-size:17px;letter-spacing:-.5px;white-space:nowrap}
+ .routeName:not(:has(:checked))>:not(input){opacity:.5}
+ .track,.outcome{order:1;grid-column:1/-1}
+ .card:not(.selected) :is(.track,.outcome){display:none}
+ .supply{order:2;margin:0}
  .switches{grid-template-columns:repeat(2,minmax(0,1fr))}
- .switches button{grid-template-columns:30px minmax(0,1fr);gap:0 9px;height:58px;padding:0 10px;align-content:center}
- .switches button:last-child:nth-child(odd){grid-column:1/-1}
- .switches .icon{grid-row:1/3}
- .switches strong{font-size:15px;line-height:1.2}
- .switches .device{width:30px;height:26px}
- .switches .connection{gap:5px;font-size:12px}
- .switches .connection svg{width:14px;height:14px}
+ .switches .spare{display:none}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.example,.example *{transition:none!important}}
