@@ -1,9 +1,9 @@
-"""Run one turn of a subscription's own app, as the user signed in to it.
+"""Run a plan's own app on one request, as the user signed in to it.
 
-Reads one job from stdin. Prints a JSON line naming the app's session, then one
-with its answer. The app is stopped as soon as stdin closes, so it never keeps
-working after Subway has moved the job on. Its only tools are the ones Subway
-serves for this turn: it cannot run commands or open files on this machine.
+Reads one job from stdin. Prints JSON lines: the app's session, what it says as it says
+it, and how it ended. The app is stopped as soon as stdin closes, so it never keeps
+working after Subway has moved on. Its only tools are the agent's, which Subway serves
+to it: it cannot run commands or open files on this machine.
 """
 
 import json
@@ -18,9 +18,12 @@ import threading
 import time
 import uuid
 
+from subway import pool
+
 HOME = Path.home()
 CHATS = HOME / ".subway-chats"
 KEEP = 30 * 86400
+HOLD = 3600  # how long an app waits for the agent to run one tool
 CLAUDE = '{"disableAllHooks":true,"autoMemoryEnabled":false}'
 CODEX_OFF = (
     "apps",
@@ -64,116 +67,92 @@ def write(path, obj):
 
 
 def claude(job, folder):
-    config = folder / "tools.json"
+    config, guide = folder / "tools.json", folder / "guide.txt"
     write(config, {"mcpServers": {"zo": {"type": "http", "url": job["tools"]}}})
+    guide.touch(mode=0o600)
+    guide.write_text(job["guide"] or "You are a helpful assistant.")
     session = job["session"] or str(uuid.uuid4())
-    cmd = [
-        "claude",
-        "-p",
-        "--restricted",
-        "--setting-sources",
-        "",
-        "--settings",
-        CLAUDE,
-        "--tools",
-        "",
-        "--strict-mcp-config",
-        "--mcp-config",
-        str(config),
-        "--allowedTools",
-        "mcp__zo",
-        "--permission-mode",
-        "dontAsk",
-        "--disable-slash-commands",
-        "--output-format",
-        "json",
-        "--resume" if job["session"] else "--session-id",
-        session,
-    ]
-    if job["model"]:
-        cmd += ["--model", job["model"]]
-    yield cmd, job["prompt"], session
+    cmd = ["-p", "--restricted", "--setting-sources", "", "--settings", CLAUDE]
+    cmd += ["--tools", "", "--strict-mcp-config", "--mcp-config", str(config)]
+    cmd += ["--allowedTools", "mcp__zo", "--permission-mode", "dontAsk"]
+    cmd += ["--disable-slash-commands", "--system-prompt-file", str(guide)]
+    cmd += ["--system-prompt-snapshot", "off"]
+    cmd += ["--output-format", "stream-json", "--verbose", "--include-partial-messages"]
+    cmd += ["--resume" if job["session"] else "--session-id", session]
+    cmd += ["--model", job["model"]] if job["model"] else []
+    return cmd, job["prompt"], session
 
-    def read(out):
-        reply = json.loads(out)
-        return "" if reply.get("is_error") else reply.get("result", "")
 
-    yield read
+def read_claude(event):
+    if event["type"] == "stream_event":
+        event = event["event"]
+        if event["type"] == "content_block_start" and event["content_block"]["type"] == "text":
+            yield {"say": event["content_block"].get("text") or "", "new": True}
+        elif event.get("delta", {}).get("type") == "text_delta":
+            yield {"say": event["delta"]["text"]}
+    elif event["type"] == "result":
+        yield {"error": str(event.get("result") or "failed")} if event.get("is_error") else {"done": True}
 
 
 def codex(job, folder):
-    cmd = ["codex", "exec"]
-    if job["session"]:
-        cmd.append("resume")
+    cmd = ["exec"] + (["resume"] if job["session"] else [])
     cmd += ["--json", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check"]
     for name in CODEX_OFF:
         cmd += ["--disable", name]
+    guide, prompt = job["guide"], job["prompt"]
+    if len(guide.encode()) > 100_000:
+        # Linux does not pass an argument much longer than this.
+        guide, prompt = "", guide + "\n\n" + prompt
     for setting in (
         'approval_policy="never"',
         'sandbox_mode="read-only"',
+        "developer_instructions=" + json.dumps(guide),
         f"mcp_servers.zo.url={json.dumps(job['tools'])}",
         'mcp_servers.zo.default_tools_approval_mode="approve"',
-        "mcp_servers.zo.tool_timeout_sec=170",
+        f"mcp_servers.zo.tool_timeout_sec={HOLD}",
     ):
         cmd += ["-c", setting]
-    if job["model"]:
-        cmd += ["--model", job["model"]]
-    if job["session"]:
-        cmd.append(job["session"])
-    else:
-        cmd.append("--no-subagents")
-    yield cmd + ["-"], job["prompt"], None
+    cmd += ["--model", job["model"]] if job["model"] else []
+    cmd += [job["session"]] if job["session"] else ["--no-subagents"]
+    return [*cmd, "-"], prompt, None
 
-    def read(out):
-        said, done = "", False
-        for line in out.splitlines():
-            if not line.startswith("{"):
-                continue
-            event = json.loads(line)
-            item = event.get("item") or {}
-            if event["type"] == "item.completed" and item.get("type") == "agent_message":
-                said = item["text"]
-            done = done or event["type"] == "turn.completed"
-        return said if done else ""
 
-    yield read
+def read_codex(event):
+    item = event.get("item") or {}
+    if event["type"] == "item.completed" and item.get("type") == "agent_message":
+        yield {"say": item["text"], "new": True}
+    elif event["type"] == "turn.completed":
+        yield {"done": True}
+    elif event["type"] == "turn.failed":
+        yield {"error": json.dumps(event.get("error") or "failed")}
 
 
 def gemini(job, folder):
     plugin = folder / ".agents/plugins/zo"
     write(plugin / "plugin.json", {"name": "zo"})
     write(plugin / "mcp_config.json", {"mcpServers": {"zo": {"url": job["tools"]}}})
-    cmd = [
-        "agy",
-        "--no-server",
-        "--sandbox",
-        "--disable-slash-commands",
-        "--settings",
-        GEMINI,
-        "--input-format",
-        "stream-json",
-        "--output-format",
-        "stream-json",
-        "--print=",
-    ]
-    if job["model"]:
-        cmd += ["--model", job["model"]]
-    if job["session"]:
-        cmd += ["--conversation", job["session"]]
-    prompt = json.dumps({"event": "user", "message": {"content": job["prompt"]}})
-    yield cmd, prompt + "\n", None
-
-    def read(out):
-        for line in reversed(out.splitlines()):
-            if line.startswith("{") and "result" in (event := json.loads(line)):
-                last = event["result"]
-                return last["response"] if last["status"] == "SUCCESS" else ""
-        return ""
-
-    yield read
+    cmd = ["--no-server", "--sandbox", "--disable-slash-commands", "--settings", GEMINI]
+    cmd += ["--input-format", "stream-json", "--output-format", "stream-json", "--print="]
+    cmd += ["--model", job["model"]] if job["model"] else []
+    cmd += ["--conversation", job["session"]] if job["session"] else []
+    said = "\n\n".join(x for x in (job["guide"], job["prompt"]) if x)
+    return cmd, json.dumps({"event": "user", "message": {"content": said}}) + "\n", None
 
 
-APPS = {"claude": claude, "codex": codex, "gemini": gemini}
+def read_gemini(event):
+    if last := event.get("result"):
+        if last["status"] == "SUCCESS":
+            yield {"say": last["response"], "new": True}
+            yield {"done": True}
+        else:
+            yield {"error": json.dumps(last)}
+
+
+APPS = {
+    "claude": (claude, read_claude),
+    "codex": (codex, read_codex),
+    "gemini": (gemini, read_gemini),
+}
 NAMED = re.compile(r'"(?:thread_id|conversation_id)":"([0-9a-f-]{36})"')
 
 
@@ -205,20 +184,12 @@ def main():
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.utime(folder)
     tidy()
-    make = APPS[job["app"]](job, folder)
-    cmd, prompt, session = next(make)
-    read = next(make)
-    env = {
-        "HOME": str(HOME),
-        "USER": HOME.name,
-        "LANG": "C.UTF-8",
-        "PATH": f"{HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin",
-        "ENABLE_TOOL_SEARCH": "false",
-        "MCP_TOOL_TIMEOUT": "170000",
-    }
-    cmd[0] = str(HOME / ".local/bin" / cmd[0])
+    make, read = APPS[job["app"]]
+    cmd, prompt, session = make(job, folder)
+    env = {k: v for k, v in pool.ENV.items() if k in ("HOME", "USER", "LANG", "PATH")}
+    env |= {"ENABLE_TOOL_SEARCH": "false", "MCP_TOOL_TIMEOUT": str(HOLD * 1000)}
     proc = sp.Popen(
-        cmd,
+        [pool.executable(job["app"]), *cmd],
         cwd=folder,
         env=env,
         stdin=sp.PIPE,
@@ -235,9 +206,12 @@ def main():
         except ProcessLookupError:
             pass
 
+    def tell(line):
+        print(json.dumps(line), flush=True)
+
     def name(found):
         (folder / "session").write_text(found)
-        print(json.dumps({"session": found}), flush=True)
+        tell({"session": found})
 
     threading.Thread(target=watch, daemon=True).start()
     problems = []
@@ -245,29 +219,28 @@ def main():
     drain.start()
     if session:
         name(session)
-    out = []
+    end, last = None, ""
     try:
         proc.stdin.write(prompt)
         proc.stdin.close()
     except BrokenPipeError:
         pass
     for line in proc.stdout:
-        out.append(line)
+        last = line.strip() or last
         if not session and (found := NAMED.search(line)):
             session = found[1]
             name(session)
+        try:
+            for item in read(json.loads(line)):
+                if "say" in item:
+                    tell(item)
+                else:
+                    end = item
+        except (ValueError, LookupError, TypeError, AttributeError):
+            continue
     proc.wait()
     drain.join()
-    out, err = "".join(out), "".join(problems)
-    try:
-        text = read(out).strip()
-    except (ValueError, LookupError):
-        text = ""
-    if text:
-        print(json.dumps({"text": text}), flush=True)
-    else:
-        last = (out.strip().splitlines() or [""])[-1]
-        error = err[-700:] + "\n" + last[-700:]
-        gone = bool(job["session"]) and bool(GONE.search(error))
-        print(json.dumps({"text": "", "error": error, "gone": gone}), flush=True)
-
+    if not end or "error" in end:
+        error = "\n".join(("".join(problems)[-700:], (end or {}).get("error", last)[-700:]))
+        end = {"error": error, "gone": bool(job["session"]) and bool(GONE.search(error))}
+    tell(end)

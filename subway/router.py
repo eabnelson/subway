@@ -260,7 +260,9 @@ def sync_cloud():
     return result
 
 
-MANAGED = ["/usr/bin/sudo", "-n", "-u", "subway", "/opt/subway/bin/subway", "managed"]
+# The managed machine's sign-ins belong to another user, which runs these two for Subway.
+AS_OWNER = ["/usr/bin/sudo", "-n", "-u", "subway", str(config.ROOT / "bin" / "subway")]
+MANAGED = [*AS_OWNER, "managed"]
 
 
 def managed(obj):
@@ -348,8 +350,9 @@ def inventory(machines):
     return result
 
 
-def state(force=False):
-    """Everything the dashboard shows and the router decides on."""
+def state(force=False, stale=0):
+    """Everything the dashboard shows and the router decides on. `stale` accepts readings
+    up to that many seconds old, for a caller that refreshes them on the side."""
     with web.store() as db:
         answer = {"routes": web.saved(db)}
         db.execute("CREATE TABLE IF NOT EXISTS paused(name TEXT PRIMARY KEY)")
@@ -358,9 +361,9 @@ def state(force=False):
     now = time.time()
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as workers:
         scanning = syncing = None
-        if force or now - local.get("checked", 0) > 120:
+        if force or now - local.get("checked", 0) > (stale or 120):
             scanning = workers.submit(scan)
-        if force or now - cloud.get("checked", 0) > 180:
+        if force or now - cloud.get("checked", 0) > (stale or 180):
             syncing = workers.submit(sync_cloud)
         if scanning:
             local = scanning.result()

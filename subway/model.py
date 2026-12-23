@@ -1,224 +1,188 @@
-"""Subway as a model server: a route is a model that any OpenAI-compatible agent can use.
+"""Routes as models. Any agent that can use an OpenAI-compatible model can use a route.
 
-The agent runs its own tools. A plan is used through its own app, which also expects to run
-tools, so Subway serves the agent's tools to the app and holds each call open. The call goes
-back to the agent as the model's answer, and the agent's next request carries the result.
+The agent keeps the conversation and runs its own tools. Each request holds everything said
+and done so far, so any stop can take the next step and nothing is stored here.
 
-Every request holds the whole conversation, so any stop can take the next step.
+An API key or a Zo model is asked for one step at a time. A plan is used through its own
+app, which expects to run tools itself. Subway serves it the agent's tools and holds each
+call open: the call goes back to the agent as the model's answer, and the agent's next
+request brings the result.
 """
 
 import hashlib
 import http.server
 import json
-import os
-from pathlib import Path
 import queue
 import secrets
-import signal
 import subprocess as sp
-import tempfile
 import threading
 import time
-import uuid
 
-from subway.apps import CLAUDE, CODEX_OFF, write
+from subway import apps, config, router, web, zo
 
-HOLD = 3600  # how long an app may wait for the agent to run one tool
-QUIET = 600  # an app that says nothing for this long, with no tool running, is stuck
+PORT = 8074
+WINDOW = 128_000  # tokens. The agent shortens a conversation before it outgrows any stop.
+LARGEST = 16 * 1024 * 1024
+QUIET = 600  # an app that neither speaks nor uses a tool for this long is stuck
+PARKED = 6  # apps kept waiting for a tool result. The oldest makes room for another.
+PING = 15
 MORE = "use_new_tool"
-MORE_TOOL = {
-    "name": MORE,
-    "description": "Use a tool that a result says was added during this task.",
-    "inputSchema": {
-        "type": "object",
-        "properties": {"name": {"type": "string"}, "arguments": {"type": "object"}},
-        "required": ["name", "arguments"],
-    },
-}
-
-
-class StopFailed(Exception):
-    pass
 
 
 def text_of(content):
     if isinstance(content, list):
-        return "\n".join(p.get("text", "[" + p.get("type", "file") + "]") for p in content)
+        return "\n".join(p.get("text") or f"[{p.get('type', 'file')} left out]" for p in content)
     return content or ""
 
 
-def mark(messages):
-    """Names a conversation, so its app session can be found again."""
+def split(messages):
+    """The agent's instructions, and the conversation."""
+    rules = [m for m in messages if m["role"] in ("system", "developer")]
+    talk = [m for m in messages if m["role"] not in ("system", "developer")]
+    return "\n\n".join(text_of(m.get("content")) for m in rules), talk
+
+
+def mark(talk):
+    """Names a conversation, so an app that was part of it can be found again."""
     plain = [
-        [m["role"], text_of(m.get("content")).strip(), [c["id"] for c in m.get("tool_calls") or []]]
-        for m in messages
-        if m["role"] not in ("system", "developer")
+        [
+            m["role"],
+            text_of(m.get("content")).strip(),
+            m.get("tool_call_id"),
+            [c["id"] for c in m.get("tool_calls") or []],
+        ]
+        for m in talk
     ]
     return hashlib.sha256(json.dumps(plain).encode()).hexdigest()
 
 
-def written(messages):
-    """The conversation as text, for a stop that was not part of it."""
-    said, names = [], {}
-    talk = [m for m in messages if m["role"] not in ("system", "developer")]
-    last = max((i for i, m in enumerate(talk) if m["role"] == "user"), default=0)
-    if len(talk) == 1:
-        return text_of(talk[0].get("content"))
+def written(talk, begun=""):
+    """The conversation as text, for an app that was not part of it."""
+    last = max((i for i, m in enumerate(talk) if m["role"] == "user"), default=-1)
+    names, before, since = {}, [], []
     for i, m in enumerate(talk):
-        if i == last:
-            if said:
-                said.insert(0, "Earlier in this chat, for your information:")
-            said.append("\nThe user's request:\n" + text_of(m.get("content")))
-            if len(talk) > last + 1:
-                said.append(
-                    "\nYou already started on this request. These steps are finished. "
-                    "Continue from here and never repeat one:"
-                )
-            continue
-        if text := text_of(m.get("content")):
-            if m["role"] == "tool":
-                said.append(f"  Result of {names.get(m['tool_call_id'], 'a tool')}: {text}")
-            else:
-                said.append(m["role"].capitalize() + ": " + text)
+        lines = before if i < last else since
+        text = text_of(m.get("content"))
+        if m["role"] == "tool":
+            lines.append(f"Result of {names.get(m.get('tool_call_id'), 'a tool')}:\n{text}")
+        elif text and i != last:
+            lines.append(m["role"].capitalize() + ": " + text)
         for c in m.get("tool_calls") or []:
             names[c["id"]] = c["function"]["name"]
-            said.append(f"Used {c['function']['name']} {c['function']['arguments']}")
-    return "\n".join(said)
-
-
-def claude(run, model):
-    config = run.folder / "tools.json"
-    write(config, {"mcpServers": {"zo": {"type": "http", "url": run.url}}})
-    guide = run.folder / "guide.txt"
-    guide.write_text(run.guide or "You are a helpful agent.")
-    cmd = ["claude", "-p", "--restricted", "--setting-sources", "", "--settings", CLAUDE]
-    cmd += ["--tools", "", "--strict-mcp-config", "--mcp-config", str(config)]
-    cmd += ["--allowedTools", "mcp__zo", "--permission-mode", "dontAsk"]
-    cmd += ["--disable-slash-commands", "--output-format", "stream-json", "--verbose"]
-    cmd += ["--include-partial-messages", "--system-prompt-file", str(guide)]
-    if run.session:
-        cmd += ["--resume", run.session]
-    else:
-        run.session = str(uuid.uuid4())
-        cmd += ["--session-id", run.session]
-    return cmd + (["--model", model] if model else [])
-
-
-def read_claude(event, run):
-    if event["type"] == "stream_event":
-        delta = event["event"].get("delta") or {}
-        if delta.get("type") == "text_delta":
-            yield "text", delta["text"]
-        elif event["event"]["type"] == "content_block_start" and run.spoke:
-            if event["event"]["content_block"]["type"] == "text":
-                yield "text", "\n\n"
-    elif event["type"] == "result":
-        run.usage = event.get("usage")
-        yield "end", str(event.get("result") or "failed") if event.get("is_error") else ""
-
-
-def codex(run, model):
-    cmd = ["codex", "exec"] + (["resume"] if run.session else [])
-    cmd += ["--json", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check"]
-    for name in CODEX_OFF:
-        cmd += ["--disable", name]
-    for setting in (
-        'approval_policy="never"',
-        'sandbox_mode="read-only"',
-        "developer_instructions=" + json.dumps(run.guide or ""),
-        "mcp_servers.zo.url=" + json.dumps(run.url),
-        'mcp_servers.zo.default_tools_approval_mode="approve"',
-        f"mcp_servers.zo.tool_timeout_sec={HOLD}",
-    ):
-        cmd += ["-c", setting]
-    cmd += ["--model", model] if model else []
-    return cmd + ([run.session] if run.session else ["--no-subagents"]) + ["-"]
-
-
-def read_codex(event, run):
-    item = event.get("item") or {}
-    if event["type"] == "thread.started":
-        run.session = event["thread_id"]
-    elif event["type"] == "item.completed" and item.get("type") == "agent_message":
-        yield "text", ("\n\n" if run.spoke else "") + item["text"]
-    elif event["type"] == "turn.completed":
-        run.usage = event.get("usage")
-        yield "end", ""
-    elif event["type"] == "turn.failed":
-        yield "end", str(event.get("error") or "failed")
-
-
-APPS = {"claude": (claude, read_claude), "codex": (codex, read_codex)}
-
-
-class Run:
-    """A plan's app at work on one request, over as many of the agent's steps as it takes."""
-
-    def __init__(self, stop, tools, guide, prompt, url, folder, session=""):
-        self.stop, self.guide, self.folder, self.session = stop, guide, folder, session
-        self.key, self.calls, self.events = secrets.token_urlsafe(24), {}, queue.Queue()
-        self.url, self.tools, self.first = url + self.key, {}, list(tools)
-        self.learn(tools)
-        self.spoke, self.usage, self.over = False, None, False
-        app, model = stop
-        make, self.read = APPS[app]
-        env = {k: v for k, v in os.environ.items() if k in ("HOME", "USER", "LANG", "PATH")}
-        env |= {"ENABLE_TOOL_SEARCH": "false", "MCP_TOOL_TIMEOUT": str(HOLD * 1000)}
-        self.begin = lambda: self.start(make(self, model), prompt, env)
-
-    def start(self, cmd, prompt, env):
-        self.proc = sp.Popen(
-            cmd, cwd=self.folder, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE,
-            text=True, start_new_session=True,
+            lines.append(f"Used {c['function']['name']} {c['function']['arguments']}")
+    asked = text_of(talk[last].get("content")) if last >= 0 else ""
+    if not before and not since and not begun:
+        return asked
+    parts = []
+    if before:
+        parts.append(
+            "This is the conversation so far, for your information. Some of it may be another "
+            "model's work. Do not mention this record or a change of model.\n\n"
+            + "\n".join(before)
         )
-        threading.Thread(target=self.listen, args=(prompt,), daemon=True).start()
+    parts.append("The user's request:\n" + asked)
+    if since:
+        parts.append(
+            "You have already started on this request. These steps are finished. Continue from "
+            "here, and never repeat a finished step:\n" + "\n".join(since)
+        )
+    if begun:
+        parts.append(
+            "You were cut off while writing this. The user has seen it, so continue without "
+            "repeating it:\n" + begun
+        )
+    return "\n\n".join(parts)
+
+
+class Lost(Exception):
+    """The app ended without finishing."""
+
+    def __init__(self, text, gone=False):
+        super().__init__(text)
+        self.gone = gone
+
+
+class Ride:
+    """A plan's app at work on one request, for as many of the agent's steps as it takes."""
+
+    def __init__(self, stop, tools, url, chat, session):
+        self.stop, self.chat, self.session = stop, chat, session
+        self.key = secrets.token_urlsafe(24)
+        self.url = url + self.key
+        self.first, self.tools, self.calls, self.asked = list(tools), {}, {}, set()
+        self.learn(tools)
+        self.events, self.over, self.busy, self.touched = queue.Queue(), False, True, time.time()
+
+    def start(self, command, guide, prompt):
+        job = dict(
+            app=self.stop["provider"],
+            model=self.stop["model"],
+            chat=self.chat,
+            session=self.session,
+            guide=guide,
+            prompt=prompt,
+            tools=self.url,
+        )
+        self.proc = sp.Popen(
+            command, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL, text=True
+        )
+        threading.Thread(target=self.listen, args=(job,), daemon=True).start()
+
+    def listen(self, job):
+        end = {"error": "stopped"}
+        try:
+            # The app runs until this pipe closes, so it cannot outlive Subway.
+            self.proc.stdin.write(json.dumps(job) + "\n")
+            self.proc.stdin.flush()
+            for line in self.proc.stdout:
+                item = json.loads(line)
+                if "session" in item:
+                    self.session = item["session"]
+                elif "say" in item:
+                    self.events.put(("say", item))
+                else:
+                    end = item
+        except (OSError, ValueError):
+            pass
+        self.events.put(("end", end))
+        self.close()
+        self.proc.stdout.close()
+        self.proc.wait()
 
     def learn(self, tools):
-        new = [t["function"] for t in tools or [] if t["function"]["name"] not in self.tools]
+        new = [t["function"] for t in tools if t["function"]["name"] not in self.tools]
         self.tools |= {t["name"]: t for t in new}
         return new
-
-    def listen(self, prompt):
-        errors = []
-        drain = threading.Thread(target=lambda: errors.append(self.proc.stderr.read()))
-        drain.start()
-        ended = False
-        try:
-            self.proc.stdin.write(prompt)
-            self.proc.stdin.close()
-            for line in self.proc.stdout:
-                if line.startswith("{"):
-                    for kind, body in self.read(json.loads(line), self):
-                        ended = ended or kind == "end"
-                        self.spoke = self.spoke or kind == "text"
-                        self.events.put((kind, body))
-        except (OSError, ValueError, LookupError) as e:
-            errors.append(repr(e))
-        self.proc.wait()
-        drain.join()
-        if not ended:
-            self.events.put(("end", "".join(errors)[-500:] or "stopped"))
 
     def mcp(self, method, params):
         """What the app sees when it looks for tools."""
         if method == "initialize":
-            return {
-                "protocolVersion": params.get("protocolVersion", "2025-06-18"),
-                "capabilities": {"tools": {}},
-                "serverInfo": {"name": "zo", "version": "1"},
-            }
-        if method == "tools/list":
-            shown = [
-                {
-                    "name": t["function"]["name"],
-                    "description": t["function"].get("description") or "",
-                    "inputSchema": t["function"].get("parameters") or {"type": "object"},
-                }
-                for t in self.first
-            ]
-            return {"tools": [*shown, MORE_TOOL]}
+            return dict(
+                protocolVersion=params.get("protocolVersion", "2025-06-18"),
+                capabilities={"tools": {}},
+                serverInfo=dict(name="zo", version="1"),
+            )
         if method == "ping":
             return {}
+        if method == "tools/list":
+            shown = [
+                dict(
+                    name=t["function"]["name"],
+                    description=t["function"].get("description") or "",
+                    inputSchema=t["function"].get("parameters") or {"type": "object"},
+                )
+                for t in self.first
+            ]
+            if shown:
+                fields = {"name": {"type": "string"}, "arguments": {"type": "object"}}
+                shown.append(
+                    dict(
+                        name=MORE,
+                        description="Use a tool that a result says was added during this task.",
+                        inputSchema=dict(type="object", properties=fields, required=[*fields]),
+                    )
+                )
+            return dict(tools=shown)
         if method != "tools/call":
             raise LookupError(method)
         name, args = params["name"], params.get("arguments") or {}
@@ -226,205 +190,598 @@ class Run:
             name, args = args.get("name"), args.get("arguments") or {}
         if name not in self.tools:
             return dict(content=[dict(type="text", text="There is no such tool.")], isError=True)
-        call = "call_" + secrets.token_hex(10)
-        self.calls[call] = back = queue.Queue()
+        call, back = "call_" + secrets.token_hex(10), queue.Queue()
+        self.calls[call] = back
         self.events.put(("call", dict(id=call, name=name, arguments=json.dumps(args))))
-        return dict(content=[dict(type="text", text=back.get(timeout=HOLD))])
+        try:
+            text = back.get(timeout=apps.HOLD)
+        except queue.Empty:
+            text = "The tool did not answer. It may or may not have run."
+        return dict(content=[dict(type="text", text=text)])
 
-    def resolve(self, messages, tools):
-        """Give the app the results it was waiting for."""
-        new = self.learn(tools)
-        note = ""
-        if new:
-            note = f"\n\nNew tools are available through {MORE}:\n" + "\n".join(map(json.dumps, new))
-        for m in messages:
+    def matches(self, talk):
+        """Whether these are the results this app is waiting for."""
+        given = {m.get("tool_call_id") for m in talk if m["role"] == "tool"}
+        return not self.over and not self.busy and self.asked <= given
+
+    def resume(self, messages, tools):
+        """Hand over the results, with anything else that arrived alongside them."""
+        self.busy, extra = True, []
+        last = max(i for i, m in enumerate(messages) if m["role"] == "tool")
+        for m in messages[last + 1 :]:
+            who = "The user added" if m["role"] == "user" else "A note from the system"
+            extra.append(f"{who}:\n{text_of(m.get('content'))}")
+        if new := self.learn(tools):
+            extra.append(
+                f"New tools you can use through {MORE}:\n" + "\n".join(map(json.dumps, new))
+            )
+        for m in reversed(messages[: last + 1]):
             if m["role"] == "tool" and (back := self.calls.pop(m["tool_call_id"], None)):
-                back.put(text_of(m.get("content")) + note)
-                note = ""
+                back.put("\n\n".join([text_of(m.get("content")), *extra]))
+                extra = []
 
     def step(self):
-        """Everything up to the app's next tool calls, or its answer."""
-        calls = []
+        """What the app says, up to its next tool calls or the end of its answer."""
+        calls, spoke = [], False
         while True:
             try:
-                kind, body = self.events.get(timeout=0.4 if calls else QUIET)
+                # Calls made together arrive together, or close to it.
+                kind, item = self.events.get(timeout=0.4 if calls else QUIET)
             except queue.Empty:
-                if calls:
-                    yield "calls", calls
-                    return
-                raise StopFailed("Not responding")
-            if kind == "call":
-                calls.append(body)
-            elif kind == "text":
-                yield "text", body
-            elif body:
-                raise StopFailed(body)
-            else:
-                self.over = True
-                yield "done", None
+                if not calls:
+                    raise Lost("not responding")
+                self.busy, self.touched = False, time.time()
+                self.asked = {c["id"] for c in calls}
+                yield "calls", calls
                 return
+            if kind == "call":
+                calls.append(item)
+            elif kind == "say":
+                yield "text", ("\n\n" if spoke and item.get("new") else "") + item["say"]
+                spoke = True
+            elif item.get("done"):
+                return
+            else:
+                raise Lost(item.get("error") or "stopped", item.get("gone"))
 
     def close(self):
         self.over = True
-        for back in self.calls.values():
+        for back in list(self.calls.values()):
             back.put("Stopped.")
         try:
-            os.killpg(self.proc.pid, signal.SIGKILL)
-        except (ProcessLookupError, AttributeError):
+            self.proc.stdin.close()
+        except (OSError, AttributeError, ValueError):
             pass
 
 
-class Server:
-    def __init__(self, routes, port=0, log=lambda *a: None, down=lambda stop: ""):
-        self.routes, self.log, self.down = routes, log, down
-        self.runs, self.held, self.sessions, self.lock = {}, {}, {}, threading.Lock()
-        self.root = Path(tempfile.mkdtemp(prefix="subway-model-"))
-        serve = self
+# An API key or a Zo model. Zo's model action has no tools, so the model writes its calls.
 
-        class Handler(http.server.BaseHTTPRequestHandler):
-            protocol_version = "HTTP/1.1"
+STEP = {
+    "type": "object",
+    "name": "step",
+    "schema": {
+        "type": "object",
+        "properties": {
+            "text": {"type": "string", "description": "What to say to the user, or empty."},
+            "calls": {
+                "type": "array",
+                "description": "Tools to run now. Empty when the request is finished.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "tool": {"type": "string", "description": "Exact tool name."},
+                        "arguments": {
+                            "type": "string",
+                            "description": "The tool's arguments as a JSON object.",
+                        },
+                    },
+                    "required": ["tool", "arguments"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+        "required": ["text", "calls"],
+        "additionalProperties": False,
+    },
+}
+GUIDE = (
+    "Take one step at a time. To use tools, list them in calls, with the arguments of each as a "
+    "JSON object in a string. You will get the results, then choose the next step. When the "
+    "request is finished, leave calls empty and put your whole reply in text. Never describe a "
+    "call in text instead of making it. You have these tools:\n"
+)
+BY_HAND = (
+    '\n\nAnswer with one JSON object and nothing else: {"text": "", "calls": [{"tool": "", '
+    '"arguments": "{}"}]}.'
+)
+unshaped = set()
 
-            def log_message(self, *a):
-                pass
 
-            def reply(self, status, body=None):
-                raw = b"" if body is None else json.dumps(body).encode()
-                self.send_response(status)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(raw)))
-                self.end_headers()
-                self.wfile.write(raw)
+def loose(text):
+    """Read a step from a model that was only asked for JSON."""
+    try:
+        step, _ = json.JSONDecoder().raw_decode(text[text.index("{") :])
+        return dict(text=str(step.get("text") or ""), calls=list(step.get("calls") or []))
+    except (ValueError, AttributeError, TypeError):
+        return None
 
-            def do_GET(self):
-                if self.path != "/v1/models":
-                    return self.reply(405)
-                self.reply(200, dict(object="list", data=[dict(id=r, object="model") for r in serve.routes]))
 
-            def do_DELETE(self):
-                self.reply(200)
+def turns(talk, begun=""):
+    """The conversation as a plain model reads it, with calls and results as text."""
+    found = []
 
-            def do_POST(self):
-                req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
-                if self.path == "/v1/chat/completions":
-                    return serve.chat(self, req)
-                run = serve.runs.get(self.path.removeprefix("/mcp/"))
-                if not run:
-                    return self.reply(404)
-                if "id" not in req:
-                    return self.reply(202)
-                try:
-                    out = dict(result=run.mcp(req["method"], req.get("params") or {}))
-                except LookupError:
-                    out = dict(error=dict(code=-32601, message="Unsupported method."))
-                self.reply(200, dict(jsonrpc="2.0", id=req["id"], **out))
+    def add(role, text):
+        if found and found[-1][0] == role:
+            found[-1][1] += "\n\n" + text
+        elif text:
+            found.append([role, text])
 
-        self.http = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
-        self.http.daemon_threads = True
-        self.port = self.http.server_port
-        self.url = f"http://127.0.0.1:{self.port}"
-        threading.Thread(target=self.http.serve_forever, daemon=True).start()
+    for m in talk:
+        text = text_of(m.get("content"))
+        if m["role"] == "tool":
+            add("user", f"Result of {m['tool_call_id']}:\n{text}")
+        elif calls := m.get("tool_calls"):
+            made = [
+                dict(id=c["id"], tool=c["function"]["name"], arguments=c["function"]["arguments"])
+                for c in calls
+            ]
+            add("assistant", json.dumps(dict(text=text, calls=made)))
+        else:
+            add("assistant" if m["role"] == "assistant" else "user", text)
+    if begun:
+        add("user", "You were cut off after writing this. Continue without repeating it:\n" + begun)
+    return [dict(role=r, content=[dict(type="text", text=t)]) for r, t in found]
 
-    def open(self, stop, messages, tools):
-        """Start an app, in the session it used for this chat if it has one."""
-        guide = "\n\n".join(text_of(m["content"]) for m in messages if m["role"] in ("system", "developer"))
-        kept = None
-        if messages[-1]["role"] == "user":
-            kept = self.sessions.get((stop, mark(messages[:-1])))
-        folder, session = kept or (Path(tempfile.mkdtemp(dir=self.root)), "")
-        prompt = text_of(messages[-1]["content"]) if kept else written(messages)
-        run = Run(stop, tools, guide, prompt, self.url + "/mcp/", folder, session)
-        self.runs[run.key] = run
-        run.begin()
-        self.log("start", stop, "resumed" if kept else "new")
-        return run
 
-    def steps(self, req):
-        """The next step, from the app already on it or else the first stop that can."""
-        messages, tools = req["messages"], req.get("tools") or []
-        stops, why = list(self.routes[req["model"]]), ""
-        waiting = next(
-            (self.held[m["tool_call_id"]] for m in reversed(messages) if m.get("tool_call_id") in self.held),
-            None,
-        )
-        if waiting and (waiting.over or self.down(waiting.stop)):
-            waiting.close()
-            waiting = None
-        while True:
-            run = waiting
-            if run:
-                run.resolve(messages, tools)
-            else:
-                while stops and self.down(stops[0]):
-                    self.log("skip", stops.pop(0))
-                if not stops:
-                    raise StopFailed(why or "No stop can answer")
-                run = self.open(stops[0], messages, tools)
-            waiting, said, calls = None, "", []
-            try:
-                for kind, body in run.step():
-                    if kind == "text":
-                        said += body
-                    if kind == "calls":
-                        calls = body
-                        self.held |= {c["id"]: run for c in calls}
-                    yield kind, body
-                if not calls:
-                    answer = dict(role="assistant", content=said)
-                    self.sessions[run.stop, mark([*messages, answer])] = (run.folder, run.session)
-                return
-            except StopFailed as e:
-                why = str(e)
-                self.log("lost", run.stop, why[:200])
-                run.close()
-                stops = [s for s in stops if s != run.stop]
+def ask(data):
+    """One model call. A long one outlives a direct call, so it finishes in the background."""
+    data = dict(data, workspace_id=config.WORKSPACE)
+    call = zo.invoke if config.HOSTED else router.ask_zo
+    try:
+        if (result := call("model.generate_text", data)) is None:
+            raise Lost("not responding")
+        return result
+    except RuntimeError as e:
+        if "execution_deadline_exceeded" not in str(e):
+            raise
+    run = call("model.generate_text", dict(data, mode="background"))
+    for _ in range(180):
+        time.sleep(5)
+        where = dict(workspace_id=config.WORKSPACE, run_id=run["run_id"])
+        found = call("model.get_run", where)
+        if found["status"] not in ("queued", "running"):
+            return found["result"]
+    raise Lost("not responding")
 
-    def chat(self, web, req):
-        base = dict(id="chatcmpl-" + secrets.token_hex(8), created=int(time.time()), model=req["model"])
-        if req["model"] not in self.routes:
-            return web.reply(404, dict(error=dict(message="No such route")))
-        steps = self.steps(req)
+
+def paid_step(model, guide, talk, tools, begun="", waits=(3, 8, 20)):
+    """One step from a plain model: what it says, and the tools it wants."""
+    data = dict(model=model, messages=turns(talk, begun))
+    names = {t["function"]["name"] for t in tools}
+    if tools:
+        guide += "\n\n" + GUIDE + "\n".join(json.dumps(t["function"]) for t in tools)
+    for wait in (*waits, None):
+        by_hand = model in unshaped
+        shape = {} if by_hand or not tools else dict(output=STEP)
+        rules = guide + BY_HAND if by_hand and tools else guide
         try:
-            first = next(steps)
-        except StopFailed as e:
-            return web.reply(503, dict(error=dict(message=str(e))))
-        stream = req.get("stream")
-        text, calls = "", []
+            answer = ask(dict(data, **shape, **(dict(instructions=rules) if rules else {})))
+            if not tools:
+                return answer["text"], []
+            step = loose(answer["text"]) if by_hand else answer["output"]
+            calls = []
+            for c in (step or {}).get("calls", []):
+                if not isinstance(json.loads(c["arguments"] or "{}"), dict):
+                    raise ValueError()
+                if c["tool"] not in names:
+                    raise ValueError()
+                calls.append(
+                    dict(
+                        id="call_" + secrets.token_hex(10),
+                        name=c["tool"],
+                        arguments=c["arguments"] or "{}",
+                    )
+                )
+            if calls or (step and step["text"].strip()):
+                return step["text"], calls
+            why = "no answer"
+        except (ValueError, LookupError, TypeError):
+            why = "an answer that could not be read"
+        except Exception as e:
+            why = str(e)
+            if "provider_failure" in why and tools and not by_hand:
+                # Some models cannot keep to a format, but can write the same JSON.
+                unshaped.add(model)
+                continue
+        print("model step failed:", model, why[:200], flush=True)
+        # Choosing a step changes nothing, so a busy provider can simply be asked again.
+        if wait is None or router.LIMIT_WORDS.search(why):
+            raise router.refusal(why)
+        time.sleep(wait)
+
+
+class Turn:
+    """One request from the agent, on its way to an answer."""
+
+    def __init__(self, body):
+        self.route, self.messages = body["model"], body["messages"]
+        self.tools = [] if body.get("tool_choice") == "none" else body.get("tools") or []
+        self.guide, self.talk = split(self.messages)
+        self.out, self.said, self.calls = queue.Queue(), "", []
+        self.gone, self.ride = False, None
+
+    def tell(self, kind, item):
+        if kind == "text":
+            self.said += item
+        elif kind == "calls":
+            self.calls = item
+        self.out.put((kind, item))
+
+    def leave(self):
+        """The agent hung up. It will ask again if it still wants an answer."""
+        self.gone = True
+        if self.ride:
+            self.ride.close()
+
+
+class Station:
+    """Everything in progress: the apps at work, and the sessions they can pick up again."""
+
+    def __init__(self, url):
+        self.url, self.lock = url, threading.Lock()
+        self.rides, self.held, self.kept, self.took = {}, {}, {}, {}
+        self.checking = threading.Lock()
+
+    def state(self):
+        """Recent readings, so a step does not wait for a check. The next check runs aside."""
+        s = router.state(stale=280)
+        oldest = min(s["machines"][-1]["checked"], s["cloud"].get("checked", time.time()))
+        if time.time() - oldest > 100 and self.checking.acquire(blocking=False):
+
+            def check():
+                try:
+                    router.state()
+                finally:
+                    self.checking.release()
+
+            threading.Thread(target=check, daemon=True).start()
+        return s
+
+    def waiting(self, turn):
+        """The app that asked for the results in this request, if it is still there."""
+        ids = [m.get("tool_call_id") for m in turn.talk if m["role"] == "tool"]
+        with self.lock:
+            ride = next((self.held[i] for i in reversed(ids) if i in self.held), None)
+            if not ride or ride.over:
+                return None
+            if ride.matches(turn.talk):
+                return ride
+        # A repeated request, or one that lost its way. Start again from what it says.
+        ride.close()
+        return None
+
+    def board(self, turn, stop):
+        """Start a plan's app, in the session it already has for this conversation."""
+        kept = None
+        with self.lock:
+            if turn.tools and turn.talk[-1]["role"] == "user" and not turn.said:
+                # Taken out, because the session is about to say more than this.
+                kept = self.kept.pop((json.dumps(stop), mark(turn.talk[:-1])), None)
+            parked = sorted(
+                (r for r in self.rides.values() if not r.over and not r.busy),
+                key=lambda r: r.touched,
+            )
+        for old in parked[: max(0, len(parked) - PARKED + 1)]:
+            old.close()
+        chat, session = kept or (secrets.token_hex(12), "")
+        prompt = text_of(turn.talk[-1].get("content")) if kept else written(turn.talk, turn.said)
+        ride = Ride(stop, turn.tools, self.url + "/mcp/", chat, session)
+        with self.lock:
+            self.rides[ride.key] = ride
+        command = [*router.AS_OWNER, "apps"] if config.HOSTED else config.python("apps")
+        ride.start(command, turn.guide, prompt)
+        return ride
+
+    def follow(self, turn, ride):
+        """Pass on one step from an app."""
+        turn.ride = ride
+        try:
+            for kind, item in ride.step():
+                turn.tell(kind, item)
+        except Lost:
+            ride.close()
+            raise
+        finally:
+            with self.lock:
+                self.rides = {k: r for k, r in self.rides.items() if not r.over or r is ride}
+                self.held = {k: r for k, r in self.held.items() if not r.over}
+                if turn.calls:
+                    self.held.update({c["id"]: ride for c in turn.calls})
+        if turn.calls:
+            return
+        if not turn.said.strip():
+            raise Lost("no answer")
+        if turn.tools:
+            answer = dict(role="assistant", content=turn.said)
+            with self.lock:
+                self.kept[json.dumps(ride.stop), mark([*turn.talk, answer])] = (
+                    ride.chat,
+                    ride.session,
+                )
+                while len(self.kept) > 500:
+                    self.kept.pop(next(iter(self.kept)))
+
+    def attempt(self, turn, stop, s):
+        """One stop's try at this step."""
+        if stop["source"] != "subscription":
+            model = stop["model"]
+            if stop["source"] == "api":
+                model = "backend:" + router.backend(stop, s["cloud"])["id"] + "/" + model
+            text, calls = paid_step(model, turn.guide, turn.talk, turn.tools, turn.said)
+            if text.strip():
+                turn.tell("text", text)
+            if calls:
+                turn.tell("calls", calls)
+            return
+        if config.HOSTED and stop["machine"] in config.MACHINES:
+            if turn.tools:
+                raise router.StopFailed(router.TEXT_ONLY)
+            whole = "\n\n".join(x for x in (turn.guide, written(turn.talk, turn.said)) if x)
+            turn.tell("text", router.attempt(stop, s, whole))
+            return
+        for _ in range(2):
+            try:
+                return self.follow(turn, self.board(turn, stop))
+            except Lost as e:
+                # An app that has lost its session starts again from the conversation.
+                if not e.gone:
+                    raise router.refusal(str(e))
+        raise router.StopFailed(router.SILENT)
+
+    def answer(self, turn):
+        """The next step, from whichever stop can take it."""
+        ride = self.waiting(turn)
+        if ride:
+            ride.resume(turn.messages, turn.tools)
+            try:
+                return self.follow(turn, ride)
+            except Lost as e:
+                if turn.gone:
+                    return
+                s = self.state()
+                router.report(ride.stop, s, str(router.refusal(str(e))))
+        s = self.state()
+        route = next((p for p in s["routes"] if p["id"] == turn.route), None)
+        if not route:
+            raise router.RouterError("There is no route with that name.")
+        # The stop that began this request keeps it while it can.
+        ids = [m.get("tool_call_id") for m in turn.talk if m["role"] == "tool"]
+        with self.lock:
+            mine = next((self.took[i] for i in reversed(ids) if i in self.took), None)
+        if mine in route["doc"]["stops"]:
+            others = [x for x in route["doc"]["stops"] if x != mine]
+            route["doc"] = dict(route["doc"], stops=[mine, *others])
+
+        def run(stop, s, _):
+            self.attempt(turn, stop, s)
+            return "answered"
+
+        found = router.dispatch(s, turn.route, "step", stopped=lambda: turn.gone, run=run)
+        if turn.calls:
+            with self.lock:
+                self.took.update({c["id"]: found["stop"] for c in turn.calls})
+                while len(self.took) > 2000:
+                    self.took.pop(next(iter(self.took)))
+
+    def work(self, turn):
+        try:
+            self.answer(turn)
+            turn.out.put(("end", None))
+        except router.RouterError as e:
+            turn.out.put(("fail", str(e)))
+        except Exception as e:
+            print("step failed:", type(e).__name__, str(e)[:200], flush=True)
+            turn.out.put(("fail", "Subway could not finish this step."))
+
+
+def models():
+    """The routes, as the models an agent can choose."""
+    with web.store() as db:
+        return [
+            dict(id=p["id"], object="model", owned_by="subway", name=p["doc"]["name"], context_length=WINDOW)
+            for p in web.saved(db)
+        ]
+
+
+def tokens(*things):
+    """Close enough for the agent to know when a conversation is getting long."""
+    return sum(len(json.dumps(x)) for x in things) // 4 + 1
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    station = None
+
+    def log_message(self, *a):
+        pass
+
+    def allowed(self):
+        """On a managed machine only Zo can reach the port. Here, only this computer's own
+        programs can, and never a web page."""
+        if config.HOSTED:
+            return True
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+        return host in ("127.0.0.1", "localhost") and not self.headers.get("Origin")
+
+    def reply(self, status, body=None):
+        raw = b"" if body is None else json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def refuse(self, status, text):
+        # The body may be unread, so this connection cannot be used again.
+        self.close_connection = True
+        self.reply(status, dict(error=dict(message=text, type="subway_error")))
+
+    def body(self):
+        if self.headers.get("Transfer-Encoding", "").lower() != "chunked":
+            size = int(self.headers.get("Content-Length") or 0)
+            if size > LARGEST:
+                raise ValueError()
+            return json.loads(self.rfile.read(size))
+        raw = b""
+        while size := int(self.rfile.readline().split(b";")[0], 16):
+            if len(raw) + size > LARGEST:
+                raise ValueError()
+            raw += self.rfile.read(size)
+            self.rfile.readline()
+        while self.rfile.readline().strip():
+            pass
+        return json.loads(raw)
+
+    def do_GET(self):
+        if not self.allowed():
+            return self.refuse(403, "Not allowed.")
+        if self.path.split("?")[0] == "/v1/models":
+            return self.reply(200, dict(object="list", data=models()))
+        # An app asks for a stream of notices here. There are none.
+        self.refuse(405 if self.path.startswith("/mcp/") else 404, "There is nothing here.")
+
+    def do_DELETE(self):
+        self.reply(200)
+
+    def do_POST(self):
+        if not self.allowed():
+            return self.refuse(403, "Not allowed.")
+        path = self.path.split("?")[0]
+        try:
+            body = self.body()
+            if path.startswith("/mcp/"):
+                return self.tool(path.removeprefix("/mcp/"), body)
+            if path != "/v1/chat/completions":
+                return self.refuse(404, "There is nothing here.")
+            turn = Turn(body)
+            if not turn.talk:
+                raise ValueError()
+        except (ValueError, LookupError, TypeError, AttributeError):
+            return self.refuse(400, "That request was not valid.")
+        self.chat(turn, body)
+
+    def tool(self, key, body):
+        """A plan's app, looking for its tools or using one."""
+        ride = self.station.rides.get(key)
+        if not ride or ride.over:
+            return self.reply(404)
+        if "id" not in body:
+            return self.reply(202)
+        try:
+            out = dict(result=ride.mcp(body["method"], body.get("params") or {}))
+        except LookupError:
+            out = dict(error=dict(code=-32601, message="Unsupported method."))
+        try:
+            self.reply(200, dict(jsonrpc="2.0", id=body["id"], **out))
+        except OSError:
+            self.close_connection = True
+
+    def chat(self, turn, body):
+        threading.Thread(target=self.station.work, args=(turn,), daemon=True).start()
+        base = dict(
+            id="chatcmpl-" + secrets.token_hex(8), created=int(time.time()), model=turn.route
+        )
+        stream, opened = body.get("stream"), False
+
+        def write(raw):
+            self.wfile.write(b"%x\r\n%s\r\n" % (len(raw), raw))
+            self.wfile.flush()
+
+        def event(item):
+            write(b"data: " + json.dumps(item).encode() + b"\n\n")
 
         def send(delta, finish=None):
-            chunk = dict(base, object="chat.completion.chunk", choices=[dict(index=0, delta=delta, finish_reason=finish)])
-            web.wfile.write(b"data: " + json.dumps(chunk).encode() + b"\n\n")
-            web.wfile.flush()
+            choice = dict(index=0, delta=delta, finish_reason=finish)
+            event(dict(base, object="chat.completion.chunk", choices=[choice]))
 
-        if stream:
-            web.send_response(200)
-            web.send_header("Content-Type", "text/event-stream")
-            web.send_header("Connection", "close")
-            web.end_headers()
-            web.close_connection = True
+        def begin():
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
             send(dict(role="assistant", content=""))
 
-        def every():
-            yield first
-            yield from steps
+        def tool_calls():
+            return [
+                dict(
+                    index=i,
+                    id=c["id"],
+                    type="function",
+                    function=dict(name=c["name"], arguments=c["arguments"]),
+                )
+                for i, c in enumerate(turn.calls)
+            ]
 
-        for kind, body in every():
-            if kind == "text":
-                text += body
-                if stream:
-                    send(dict(content=body))
-            elif kind == "calls":
-                calls = [
-                    dict(index=i, id=c["id"], type="function", function=dict(name=c["name"], arguments=c["arguments"]))
-                    for i, c in enumerate(body)
-                ]
-                if stream:
-                    send(dict(tool_calls=calls))
-        finish = "tool_calls" if calls else "stop"
-        if stream:
-            send({}, finish)
-            web.wfile.write(b"data: [DONE]\n\n")
-            return
-        said = dict(role="assistant", content=text or None)
-        if calls:
-            said["tool_calls"] = calls
-        web.reply(200, dict(base, object="chat.completion", choices=[dict(index=0, message=said, finish_reason=finish)]))
+        try:
+            while True:
+                try:
+                    kind, item = turn.out.get(timeout=PING)
+                except queue.Empty:
+                    kind, item = "ping", None
+                if stream and not opened and kind != "fail":
+                    opened = True
+                    begin()
+                if kind == "fail":
+                    if not opened:
+                        return self.refuse(503, item)
+                    event(dict(error=dict(message=item, type="subway_error")))
+                    # Without its last chunk the answer does not look finished.
+                    self.close_connection = True
+                    return
+                if kind == "end":
+                    break
+                if stream and kind == "ping":
+                    write(b": waiting\n\n")
+                elif stream and kind == "text":
+                    send(dict(content=item))
+                elif stream and kind == "calls":
+                    send(dict(tool_calls=tool_calls()))
+            finish = "tool_calls" if turn.calls else "stop"
+            read, wrote = tokens(turn.messages, turn.tools), tokens(turn.said, turn.calls)
+            usage = dict(prompt_tokens=read, completion_tokens=wrote, total_tokens=read + wrote)
+            if stream:
+                send({}, finish)
+                event(dict(base, object="chat.completion.chunk", choices=[], usage=usage))
+                write(b"data: [DONE]\n\n")
+                self.wfile.write(b"0\r\n\r\n")
+                return
+            said = dict(role="assistant", content=turn.said or None)
+            if turn.calls:
+                said["tool_calls"] = tool_calls()
+            choice = dict(index=0, message=said, finish_reason=finish)
+            self.reply(200, dict(base, object="chat.completion", choices=[choice], usage=usage))
+        except OSError:
+            self.close_connection = True
+            turn.leave()
+
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 64
+
+    def handle_error(self, request, address):
+        """An app that is stopped drops its connections. Nothing is wrong."""
+
+
+def server(port=PORT):
+    made = Server(("0.0.0.0" if config.HOSTED else "127.0.0.1", port), Handler)
+    station = Station(f"http://127.0.0.1:{made.server_port}")
+    made.RequestHandlerClass = type("Here", (Handler,), dict(station=station))
+    return made
+
+
+def main():
+    with web.store():
+        pass
+    server().serve_forever()
