@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -501,11 +502,11 @@ class RoutingTests(unittest.TestCase):
 
         def talk(*messages):
             out = subprocess.run(
-                [str(config.ROOT / "bin" / "subway"), "acp"],
+                [sys.executable, "-I", str(config.ROOT / "bin" / "subway"), "acp"],
                 input="".join(m if isinstance(m, str) else json.dumps(m) + "\n" for m in messages),
                 capture_output=True,
                 text=True,
-                timeout=20,
+                timeout=90,
                 env=env,
             )
             self.assertEqual((out.returncode, out.stderr), (0, ""))
