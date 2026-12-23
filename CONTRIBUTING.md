@@ -18,7 +18,7 @@ python3 -m unittest discover -s tests -t .
 python3 scripts/check_private.py
 ```
 
-Tests use stand-ins, so they never call a model or use a plan. They need Python 3.9 or newer.
+Tests use stand-ins, so they never call a model or use a plan. They need Python 3.9 or newer. With Node installed, they also check that the front page's example picks the same stops as the router.
 
 ## Where things are
 
@@ -31,6 +31,7 @@ Tests use stand-ins, so they never call a model or use a plan. They need Python 
 | `subway/acp.py`, `handover.py`, `apps.py` | Zo Agents, and moving a chat between stops |
 | `subway/zo.py`, `worker.py`, `managed.py` | Zo's API and other machines |
 | `site/` | The landing page, sample data and docs |
+| `site/ride.js` | The rules behind the front page's example, kept in step with `subway/router.py` |
 | `deploy/zo/` | Setup for a managed Zo machine |
 | `rune/` | An optional GPU-drawn subscriptions panel. Run `bash rune/build.sh` to add it |
 
