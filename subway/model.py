@@ -410,6 +410,7 @@ class Turn:
         self.tools = [] if body.get("tool_choice") == "none" else body.get("tools") or []
         self.guide, self.talk = split(self.messages)
         self.out, self.said, self.calls = queue.Queue(), "", []
+        self.began = time.time()
         self.gone, self.tried, self.ride = False, False, None
 
     def tell(self, kind, item):
@@ -549,7 +550,8 @@ class Station:
         if ride:
             ride.resume(turn.messages, turn.tools)
             try:
-                return self.follow(turn, ride)
+                self.follow(turn, ride)
+                return self.note(turn, ride.stop, "carried on")
             except Lost as e:
                 if turn.gone:
                     return
@@ -583,11 +585,19 @@ class Station:
             return "answered"
 
         found = router.dispatch(s, turn.route, "step", stopped=lambda: turn.gone, run=run)
+        passed = [f"{x['stop']['provider']} {x['reason'].lower()}" for x in found["skipped"]]
+        self.note(turn, found["stop"], "passed " + ", ".join(passed) if passed else "answered")
         if turn.calls:
             with self.lock:
                 self.took.update({c["id"]: found["stop"] for c in turn.calls})
                 while len(self.took) > 2000:
                     self.took.pop(next(iter(self.took)))
+
+    def note(self, turn, stop, how):
+        """Which stop took the step. Never what was said."""
+        name = " ".join(filter(None, (stop["provider"], stop.get("machine"), stop["model"])))
+        took = time.time() - turn.began
+        print(f"{turn.route}: {name} {how}, {len(turn.calls)} calls, {took:.1f}s", flush=True)
 
     def work(self, turn):
         try:
