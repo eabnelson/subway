@@ -73,7 +73,6 @@ class RoutingTests(unittest.TestCase):
             WORKSPACE="wsp_test",
             ORIGIN="https://subway.test",
             OWNER="owner",
-            BACKEND="res_backend",
             MACHINES={"studio": dict(name="studio", id="res_1", command="worker")},
         )
         settings.start()
@@ -314,12 +313,10 @@ class RoutingTests(unittest.TestCase):
             with self.assertRaisesRegex(router.StopFailed, "Not responding"):
                 run("claude", "sleep 5")
 
-    @patch("subway.config.HOSTED", True)
-    @patch("subway.zo.invoke", return_value={"status": "ok"})
     @patch("subway.router.state", return_value={})
-    def test_persistence_revision_and_picker_refresh(self, state, invoke):
+    def test_saved_routes_reach_the_picker(self, state):
         obj = dict(doc=self.doc, id="general", revision=0)
-        self.assertTrue(router.request("save", obj)["pickerUpdated"])
+        router.request("save", obj)
         self.assertEqual(
             acp.options()[0]["options"], [{"value": "general", "name": "General"}]
         )
@@ -329,7 +326,6 @@ class RoutingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             router.request("save", obj)
         self.assertEqual(acp.options()[0]["options"][0]["name"], "Editing")
-        self.assertEqual(invoke.call_count, 2)
 
     @patch.multiple(config, HOSTED=True, ORIGIN="https://subway.test", OWNER="owner")
     @patch("subway.router.state", return_value={"routes": []})
@@ -355,6 +351,12 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(json.loads(response[0]), {"routes": []})
         state.assert_called_once()
 
+    def channel(self):
+        events = []
+        c = acp.Channel(events.append)
+        c.events = events
+        return c
+
     def chat(self, session="a"):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -364,7 +366,7 @@ class RoutingTests(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
         self.record = record
-        c = acp.Channel()
+        c = self.channel()
         c.session, c.route, c.zo = session, "general", FakeZo()
         return c
 
@@ -451,13 +453,13 @@ class RoutingTests(unittest.TestCase):
             web.save(db, "general", 0, self.doc)
         c = self.chat("kept")
         c.save()
-        fresh = acp.Channel()
+        fresh = self.channel()
         fresh.receive(
             dict(id=2, method="session/resume", params=dict(sessionId="kept"))
         )
         self.assertIn("result", json.loads(fresh.events[-1]))
         self.assertEqual(fresh.route, "general")
-        lost = acp.Channel()
+        lost = self.channel()
         lost.receive(dict(id=2, method="session/resume", params=dict(sessionId="no")))
         self.assertEqual(json.loads(lost.events[-1])["error"]["code"], -32002)
 
@@ -489,6 +491,53 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(events[-1]["result"], {"stopReason": "cancelled"})
         self.assertIn("stopped", self.record.events("a")[-1]["body"])
 
+    def test_one_process_speaks_for_one_chat(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        env = dict(os.environ, SUBWAY_DATA=folder.name + "/data")
+        with patch.dict(os.environ, env), web.store() as db:
+            web.save(db, "general", 0, self.doc)
+            web.save(db, "other", 0, dict(self.doc, name="Other"))
+
+        def talk(*messages):
+            out = subprocess.run(
+                [str(config.ROOT / "bin" / "subway"), "acp"],
+                input="".join(m if isinstance(m, str) else json.dumps(m) + "\n" for m in messages),
+                capture_output=True,
+                text=True,
+                timeout=20,
+                env=env,
+            )
+            self.assertEqual((out.returncode, out.stderr), (0, ""))
+            return [json.loads(line) for line in out.stdout.splitlines()]
+
+        hello = dict(jsonrpc="2.0", id="zo-init-1", method="initialize", params={})
+        first, new, bad = talk(
+            hello,
+            "not json\n",
+            dict(jsonrpc="2.0", id=2, method="session/new", params=dict(mcpServers=[])),
+            dict(jsonrpc="2.0", id=3, method="session/set_config_option", params=None),
+        )
+        self.assertEqual(first["id"], "zo-init-1")
+        self.assertEqual(first["result"]["agentCapabilities"]["sessionCapabilities"], {"resume": {}})
+        self.assertEqual(len(new["result"]["configOptions"][0]["options"]), 2)
+        self.assertEqual(bad["error"]["code"], -32002)
+        # The next process picks the same chat up.
+        key = new["result"]["sessionId"]
+        _, back, chosen = talk(
+            hello,
+            dict(jsonrpc="2.0", id=2, method="session/resume", params=dict(sessionId=key)),
+            dict(
+                jsonrpc="2.0",
+                id=3,
+                method="session/set_config_option",
+                params=dict(sessionId=key, configId="model", value="other"),
+            ),
+        )
+        self.assertEqual(back["result"]["configOptions"][0]["currentValue"], "general")
+        self.assertEqual(chosen["result"]["configOptions"][0]["currentValue"], "other")
+        self.assertIn("JSONDecodeError", (Path(folder.name) / "data" / "agent.log").read_text())
+
     def test_mcp_credentials_stay_at_zo(self):
         with self.assertRaises(ValueError):
             ZoTools(
@@ -498,7 +547,7 @@ class RoutingTests(unittest.TestCase):
                     url="https://elsewhere.invalid/zo-system-api/v1/mcp",
                 )
             )
-        c = acp.Channel()
+        c = self.channel()
         c.receive(dict(method="initialize", id=1))
         c.receive(dict(method="initialize", id=1))
         self.assertEqual(len(c.events), 1)

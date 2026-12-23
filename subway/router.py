@@ -793,14 +793,4 @@ def request(op, data):
             ):
                 raise RouterError("That route name is already in use.")
             web.save(db, data["id"], data["revision"], data["doc"])
-    result = state()
-    if config.HOSTED and config.BACKEND and op in ("save", "delete"):
-        # Zo keeps its own copy of the route names for the chat's model picker.
-        try:
-            check = zo.invoke(
-                "agent_backend.check_liveness", {"agent_backend_id": config.BACKEND}
-            )
-            result["pickerUpdated"] = check.get("status") == "ok"
-        except Exception:
-            result["pickerUpdated"] = False
-    return result
+    return state()

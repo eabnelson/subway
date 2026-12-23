@@ -1,18 +1,17 @@
-"""Subway as an Agent backend: the Agent Client Protocol service Zo connects to."""
+"""Subway as an Agent backend. Zo starts one of these for each chat and speaks the Agent
+Client Protocol with it, one JSON message to a line."""
 
 import functools
 import json
-import re
+import os
+import sys
 import threading
 import time
 import uuid
-from urllib.parse import parse_qs
 
 from subway import __version__, config, handover, router, web, zo
 from subway.zo_mcp import ZoTools
 
-channels = {}
-mutex = threading.Lock()
 RUNNER = ["/usr/bin/sudo", "-n", "-u", "subway", "/opt/subway/bin/subway", "apps"]
 BY_HAND = (
     '\n\nAnswer with one JSON object and nothing else: {"action": "tool" or "reply", '
@@ -129,11 +128,9 @@ def options(selected=None):
 
 
 class Channel:
-    def __init__(self):
-        self.cv = threading.Condition()
-        self.events = []
-        self.closed = False
-        self.last = time.monotonic()
+    def __init__(self, write):
+        self.write = write
+        self.lock = threading.RLock()
         self.session = None
         self.tools = None
         self.zo = None
@@ -145,9 +142,8 @@ class Channel:
         self.cancelled = False
 
     def send(self, **packet):
-        with self.cv:
-            self.events.append(json.dumps(dict(jsonrpc="2.0", **packet)))
-            self.cv.notify_all()
+        with self.lock:
+            self.write(json.dumps(dict(jsonrpc="2.0", **packet)))
 
     def say(self, kind, text):
         self.send(
@@ -204,12 +200,6 @@ class Channel:
         self.session, self.route = key, row[0]
         self.stop = json.loads(row[1])
         return True
-
-    def close(self):
-        with self.cv:
-            self.closed = True
-            self.cancel()
-            self.cv.notify_all()
 
     def cancel(self):
         self.cancelled = True
@@ -302,15 +292,14 @@ class Channel:
                     ),
                 )
         finally:
-            with self.cv:
+            with self.lock:
                 self.running, self.trip = False, None
 
     def receive(self, req):
         method = req["method"]
         params = req.get("params") or {}
         i = req.get("id")
-        with self.cv:
-            self.last = time.monotonic()
+        with self.lock:
             if method == "session/cancel":
                 self.cancel()
                 return
@@ -401,92 +390,30 @@ class Channel:
             self.send(id=i, result=result)
 
 
-def stream(c, cursor):
-    yield b": connected\n\n"
-    while True:
-        with c.cv:
-            if cursor == len(c.events) and not c.closed:
-                c.cv.wait(10)
-            if c.closed:
-                return
-            frames = c.events[cursor:]
-        if not frames:
-            yield b": live\n\n"
-        for frame in frames:
-            cursor += 1
-            yield f"id: {cursor}\ndata: {frame}\n\n".encode()
+def main():
+    """Speak the protocol on stdin and stdout, for one chat, until Zo hangs up."""
+    with web.store():
+        pass
+    out = os.fdopen(os.dup(1), "w", encoding="utf-8")
+    # Nothing but protocol messages may reach stdout, so everything else goes to a log.
+    with (config.data() / "agent.log").open("a") as log:
+        os.dup2(log.fileno(), 1)
+        os.dup2(log.fileno(), 2)
 
+    def write(line):
+        out.write(line + "\n")
+        out.flush()
 
-def manager(env, start):
-    def reply(status, body=None):
-        start(
-            status,
-            [("Content-Type", "application/json"), ("Cache-Control", "no-store")],
-        )
-        return [json.dumps(body).encode() if body is not None else b""]
-
-    if env.get("HTTP_ORIGIN") or env.get("HTTP_X_ZO_VISITOR_USER_ID"):
-        return reply("403 Forbidden")
-    method, path = env["REQUEST_METHOD"], env["PATH_INFO"]
-    if method == "GET":
-        if path == "/v1/health":
-            return reply("200 OK", dict(name="Subway", version=__version__))
-        if path == "/v1/agents":
-            return reply(
-                "200 OK",
-                dict(
-                    agents=[
-                        dict(
-                            id="subway",
-                            installed=True,
-                            version=__version__,
-                            configOptions=options(),
-                        )
-                    ]
-                ),
-            )
-    match = re.fullmatch("/v1/acp/([a-zA-Z0-9_-]{1,160})", path)
-    if not match:
-        return reply("404 Not Found")
-    key = match.group(1)
-    if method == "POST":
-        raw = env["wsgi.input"].read(524289)
-        if len(raw) > 524288:
-            return reply("413 Too Large")
+    c = Channel(write)
+    for line in sys.stdin.buffer:
+        req = None
         try:
-            req = json.loads(raw)
-        except ValueError:
-            return reply("400 Bad Request")
-        if not isinstance(req, dict) or req.get("jsonrpc") != "2.0":
-            return reply("400 Bad Request")
-    with mutex:
-        for k, c in list(channels.items()):
-            if time.monotonic() - c.last > 1800 and not c.running:
-                channels.pop(k).close()
-        if method == "POST" and req.get("method") == "initialize":
-            if (
-                parse_qs(env["QUERY_STRING"]).get("agent") != ["subway"]
-                or key in channels
-            ):
-                return reply("400 Bad Request")
-            if len(channels) >= 24:
-                return reply("503 Busy")
-            channels[key] = Channel()
-        c = channels.get(key)
-        if not c:
-            return reply("404 Not Found")
-        if method == "DELETE":
-            channels.pop(key).close()
-            return reply("204 No Content")
-    if method == "POST":
-        c.receive(req)
-        return reply("202 Accepted")
-    if method != "GET":
-        return reply("405 Method Not Allowed")
-    cursor = int(env.get("HTTP_LAST_EVENT_ID", "0"))
-    if cursor < 0 or cursor > len(c.events):
-        return reply("400 Bad Request")
-    start(
-        "200 OK", [("Content-Type", "text/event-stream"), ("Cache-Control", "no-cache")]
-    )
-    return stream(c, cursor)
+            req = json.loads(line)
+            c.receive(req)
+        except Exception as e:
+            print("message failed:", type(e).__name__, str(e)[:120], flush=True)
+            if isinstance(req, dict) and "method" in req and req.get("id") is not None:
+                c.send(id=req["id"], error=dict(code=-32603, message="Subway could not do that."))
+    # A turn still running ends here, and its app stops with it. Zo starts another
+    # process and sends the message again, and the record says what was already done.
+    os._exit(0)

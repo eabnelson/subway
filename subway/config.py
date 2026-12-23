@@ -25,7 +25,6 @@ SHAPES = {
     "origin": r"https://[A-Za-z0-9.-]+",
     "owner": r"usr_[A-Za-z0-9]+",
     "machine": r"res_[A-Za-z0-9]+",
-    "backend": r"res_[A-Za-z0-9]+",
     "skill": r"kb_[A-Za-z0-9_]+",
     "name": r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}",
 }
@@ -86,7 +85,6 @@ ZO_PROFILE = SETTINGS.get("zoProfile")
 ORIGIN = SETTINGS.get("origin")
 OWNER = SETTINGS.get("owner")
 MACHINE = SETTINGS.get("machine")
-BACKEND = SETTINGS.get("backend")
 SKILL = SETTINGS.get("skill")
 NAME = SETTINGS.get("name", "subway")
 

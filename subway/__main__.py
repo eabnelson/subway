@@ -44,8 +44,8 @@ def parser():
     save.add_argument("--revision", type=int, default=0, help="the revision being changed")
     commands.add_parser("request", help="send one dashboard request from standard input")
 
-    # Started by Subway itself. See the docs on machines.
-    for name in ("worker", "managed", "apps"):
+    # Started by Subway or Zo. See the docs on machines.
+    for name in ("worker", "managed", "apps", "acp"):
         commands.add_parser(name).add_argument("args", nargs="*")
     return p
 
@@ -85,7 +85,7 @@ def answer(args):
 
 def main():
     args = parser().parse_args()
-    if args.command in ("worker", "managed", "apps"):
+    if args.command in ("worker", "managed", "apps", "acp"):
         from importlib import import_module
 
         sys.argv = [args.command, *args.args]

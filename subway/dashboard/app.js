@@ -41,7 +41,7 @@ function receive(data,focus){
  active=profiles.findIndex(p=>p.id===focus);
  if(!machines[computer])computer=-1;
  $('addRoute').disabled=false;
- $('warning').textContent=data.zo&&!connected?'Cloud routes offline. Check the Subway service account.':data.pickerUpdated===false?'Route saved. Check the Subway backend connection in Zo to refresh the picker.':'';
+ $('warning').textContent=data.zo&&!connected?'Cloud routes offline. Check the Subway service account.':'';
  render()
 }
 // The dashboard is ready underneath, so fading adds no wait.

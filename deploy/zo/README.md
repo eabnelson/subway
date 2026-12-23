@@ -41,7 +41,6 @@ Grant the service account only what your routes use:
 | Zo's models | `zo.model.list`, `zo.model.generate_text`, `zo.model.get_run` |
 | Each API key | `zo.model_backend.list`, `zo.model_backend.get_limits` and use of that model backend, plus use of its connection's credential |
 | Spend and balance on the dashboard | `zo.billing.get_credit_balance`, `zo.billing.summarize_usage`, `zo.logs.query_aggregate` |
-| The chat's route picker | `zo.agent_backend.check_liveness` on Subway's backend |
 
 A missing permission shows up as a missing number or an unavailable stop. It does not break the rest.
 
@@ -63,7 +62,13 @@ In the machine's terminal, run `subway-login`. It offers to install any missing 
 
 ## 5. Add an Agent (optional)
 
-Create an Agent backend that targets the machine on port `8072`, and put its ID in `backend`. Then create an Agent on that backend with agent `subway`, working directory `/home/subway` and a route's ID as its model.
+Create an Agent backend on this machine with the agent `custom` and this command, which Zo starts once for each chat:
+
+```json
+{"program": "/usr/local/bin/subwayctl", "args": ["acp"]}
+```
+
+Then create an Agent on that backend with the working directory `/home/subway` and a route's ID as its model. Do this before you check the backend. A backend that has been checked accepts only the routes a chat has already reported, and a new route appears in the chat's picker after the next chat starts.
 
 The Agent reaches only what you grant it. Do not give it access to the Subway machine or service account, or it could change the thing it runs on.
 
