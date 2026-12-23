@@ -298,7 +298,9 @@ unshaped = set()
 
 
 def loose(text):
-    """Read a step from a model that was only asked for JSON."""
+    """Read a step from a model that was only asked for JSON. It often ends in plain words."""
+    if '"calls"' not in text:
+        return dict(text=text, calls=[])
     try:
         step, _ = json.JSONDecoder().raw_decode(text[text.index("{") :])
         return dict(text=str(step.get("text") or ""), calls=list(step.get("calls") or []))
@@ -408,7 +410,7 @@ class Turn:
         self.tools = [] if body.get("tool_choice") == "none" else body.get("tools") or []
         self.guide, self.talk = split(self.messages)
         self.out, self.said, self.calls = queue.Queue(), "", []
-        self.gone, self.ride = False, None
+        self.gone, self.tried, self.ride = False, False, None
 
     def tell(self, kind, item):
         if kind == "text":
@@ -433,9 +435,12 @@ class Station:
         self.checking = threading.Lock()
 
     def state(self):
-        """Recent readings, so a step does not wait for a check. The next check runs aside."""
-        s = router.state(stale=280)
-        oldest = min(s["machines"][-1]["checked"], s["cloud"].get("checked", time.time()))
+        """The last readings, so a step does not wait for a check. The next check runs aside.
+        A stop that has changed since fails its turn and the next one takes it."""
+        s = router.state(stale=86400)
+        here = s["machines"][-1]
+        oldest = min(here["checked"], s["cloud"].get("checked", time.time()))
+        here["checked"] = time.time()  # This machine is on, however old its readings are.
         if time.time() - oldest > 100 and self.checking.acquire(blocking=False):
 
             def check():
@@ -445,7 +450,7 @@ class Station:
                     self.checking.release()
 
             threading.Thread(target=check, daemon=True).start()
-        return s
+        return s, oldest
 
     def waiting(self, turn):
         """The app that asked for the results in this request, if it is still there."""
@@ -548,9 +553,19 @@ class Station:
             except Lost as e:
                 if turn.gone:
                     return
-                s = self.state()
+                s, _ = self.state()
                 router.report(ride.stop, s, str(router.refusal(str(e))))
-        s = self.state()
+        s, checked = self.state()
+        try:
+            self.choose(turn, s)
+        except router.RouterError:
+            # Old readings may be all that ruled the stops out, so look again before giving up.
+            if turn.tried or turn.gone or time.time() - checked < 60:
+                raise
+            self.choose(turn, router.state(True))
+
+    def choose(self, turn, s):
+        """Offer the step to the route's stops in order."""
         route = next((p for p in s["routes"] if p["id"] == turn.route), None)
         if not route:
             raise router.RouterError("There is no route with that name.")
@@ -563,6 +578,7 @@ class Station:
             route["doc"] = dict(route["doc"], stops=[mine, *others])
 
         def run(stop, s, _):
+            turn.tried = True
             self.attempt(turn, stop, s)
             return "answered"
 

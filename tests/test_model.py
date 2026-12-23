@@ -192,6 +192,36 @@ class ModelTest(unittest.TestCase):
         self.assertEqual([m["role"] for m in sent], ["user", "assistant", "user"])
         self.assertIn("found it", sent[2]["content"][0]["text"])
 
+    def test_a_model_that_cannot_keep_to_a_format(self):
+        self.route(dict(source="zo", provider="Zo", model="zo-model"))
+        answers = [
+            RuntimeError("502 provider_failure"),
+            dict(text='Sure: {"text": "", "calls": [{"tool": "look", "arguments": "{}"}]}'),
+            dict(text="All done."),
+        ]
+        self.addCleanup(model.unshaped.clear)
+        talk = [dict(role="user", content="hi")]
+        with patch.object(router, "ask_zo", side_effect=answers):
+            said = self.step(talk)
+            self.assertEqual(said["tool_calls"][0]["function"]["name"], "look")
+            last = self.step([*talk, said, self.result(said)])
+        self.assertEqual(last["content"], "All done.")
+
+    def test_old_readings_do_not_hold_up_or_rule_out_a_step(self):
+        self.route(stop("good"))
+        old = dict(self.scan(), checked=time.time() - 4000)
+        spent = json.loads(json.dumps(old))
+        spent["providers"]["claude"]["blocked"] = "spent"
+        talk = [dict(role="user", content="use:look")]
+        for reading, checks in ((old, 0), (spent, 1)):
+            router.cache("scan.json", reading)
+            router.cache("catalog.json", dict(self.cloud))
+            with patch.object(self.station, "checking") as aside:
+                aside.acquire.return_value = False
+                with patch.object(router, "scan", side_effect=self.scan) as scan:
+                    self.assertTrue(self.step(talk)["tool_calls"])
+            self.assertEqual(scan.call_count, checks)
+
     def test_no_stop_is_an_error_not_an_answer(self):
         self.route(stop("spent"))
         res = self.post(dict(model="r", messages=[dict(role="user", content="hi")]))
