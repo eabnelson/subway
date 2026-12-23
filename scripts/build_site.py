@@ -30,9 +30,10 @@ URL = os.environ.get("SITE_URL", HOME).rstrip("/")
 VIDEO = "https://cdn.jsdelivr.net/gh/eabnelson/subway@main/site/og.mp4"
 
 
-def used(marks, page):
-    """Only the logos a page shows, so its text is not buried under them."""
-    names = set(re.findall(r'href="#(mark-[\w-]+)"', page))
+def used(marks, page, *drawn):
+    """Only the logos a page shows, so its text is not buried under them. `drawn` are the ones
+    a script adds."""
+    names = {*re.findall(r'href="#(mark-[\w-]+)"', page), *drawn}
     return re.sub(
         r'\s*<symbol[^>]*\bid="([^"]+)".*?</symbol>',
         lambda m: m[0] if m[1] in names else "",
@@ -97,7 +98,7 @@ def build():
     shutil.copytree(APP / "devices", DIST / "devices")
     for source in (
         *(APP / name for name in ("app.css", "app.js", "brand.js", "icon.svg")),
-        *(SITE / name for name in ("site.css", "demo.css", "site.js", "ride.js", "example.js", "sample.js", "grain.png", "og.jpg", "og-docs.jpg", "apple-touch-icon.png")),
+        *(SITE / name for name in ("site.css", "demo.css", "site.js", "ride.js", "example.js", "diagram.js", "sample.js", "grain.png", "og.jpg", "og-docs.jpg", "apple-touch-icon.png")),
     ):
         shutil.copy(source, DIST)
     marks = (APP / "marks.html").read_text()
@@ -124,7 +125,7 @@ def build():
     )
     agent = (SITE / "agent.md").read_text().replace(HOME, URL)
     docs = pages["docs.html"].replace("<!-- agent steps -->", steps(agent))
-    pages["docs.html"] = docs.replace("<!-- marks -->", used(marks, docs))
+    pages["docs.html"] = docs.replace("<!-- marks -->", used(marks, docs, "mark-disc-live", "mark-disc-unchecked"))
     for name, page in pages.items():
         page = page.replace("<!-- marks -->", marks).replace("<!-- agent -->", html.escape(agent))
         (DIST / name).write_text(page)
